@@ -39,6 +39,7 @@ try{
   await page.keyboard.type('Hello');await page.keyboard.press('Control+z');
   assert.equal(calls.length,2);
   await page.locator('#team-user-toggle').click();await page.locator('#team-history').click();
+  await page.locator('.team-audit-entry').first().waitFor();
   assert.equal(await page.locator('.team-audit-entry').count(),10);
   const header=page.locator('#modal .modal-top'),before=await header.boundingBox();
   await page.locator('.team-dialog-body').evaluate(el=>el.scrollTop=500);
