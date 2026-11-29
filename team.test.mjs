@@ -175,7 +175,15 @@ try{
   const pendingInvitation=await admin.call('/api/invitations',{email:'pending-profile@example.org',name:'Offenes Profil',personId:pendingPerson.id,role:'member',permissions:defaultPermissions()},'POST',201);
   snapshot=await admin.call('/api/bootstrap');await admin.call('/api/people/'+pendingPerson.id,{expectedRevision:snapshot.revision},'DELETE');
   await client().call('/api/invitations/accept',{token:new URL(pendingInvitation.url).hash.slice(8),password},'POST',410);
-  await admin.call('/api/audit');
+  const recentAudit=await admin.call('/api/audit');
+  const storedAudit=await pool.query('SELECT id FROM flow_audit ORDER BY created_at DESC,id DESC');
+  assert.equal(storedAudit.rowCount,10);
+  assert.deepEqual(recentAudit.map(e=>e.id),storedAudit.rows.map(e=>e.id));
+  assert.equal(recentAudit[0].action,'person.delete');
+  // Simulate an existing installation with older entries before its next start.
+  await pool.query("INSERT INTO flow_audit(id,actor_name,action,created_at) SELECT 'legacy-'||n,'System','plan.change','2000-01-01'::date FROM generate_series(1,12) n");
+  await migrate(pool);
+  assert.deepEqual((await pool.query('SELECT id FROM flow_audit ORDER BY created_at DESC,id DESC')).rows,storedAudit.rows);
   await testBackup(url.href);
   console.log('PASS: '+checks+' API-Prüfungen für Einrichtung, Anmeldung, Einladungen, Delegation, Sperren, Sichtbarkeit, atomare Änderungen, Konflikte, Rückgängig, 2FA, Passwortreset und Kontosperre.');
 }finally{

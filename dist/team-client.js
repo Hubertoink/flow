@@ -40,7 +40,7 @@
   }
   function apply(next,{close=true}={}){
     void refreshHistory();state=next;base=clone(next.plan);preferences=clone(next.preferences);team.bootstrap=next;
-    if(close){endGesture(true);closePanel();document.querySelector('#modal')?.close();window.closeProjectFocus?.();editing=null;selected=null;picked=null;clearDrop();}
+    if(close){endGesture(true);closePanel();if(document.querySelector('#settings-editor').open)closeSettingsEditor();document.querySelector('#modal')?.close();window.closeProjectFocus?.();editing=null;selected=null;picked=null;clearDrop();}
     const updated={...clone(next.plan),settings:{...clone(next.plan.settings),...clone(next.preferences)}};
     const unchanged=!close&&same(data,updated);
     data=close?updated:reconcile(data,updated);
@@ -74,9 +74,12 @@
   team.attachUndo=button=>{
     queueMicrotask(()=>{const operation=pending;button.disabled=true;if(!operation){button.hidden=true;return;}operation.then(result=>{if(!button.isConnected)return;if(!result?.auditId){button.hidden=true;return;}button.disabled=false;button.onclick=()=>undo(result.auditId);});});
   };
+  async function loadHistory(){
+    return (await request('/api/audit')).slice(0,10);
+  }
   async function refreshHistory(){
     historyLoading=true;status();
-    try{historyEntries=await request('/api/audit');const latestChange=Math.max(0,...historyEntries.filter(e=>e.action==='plan.change').map(e=>e.revision));for(const entry of historyEntries)if(entry.revision<latestChange)entry.canRedo=false;}catch{historyEntries=[];}finally{historyLoading=false;status();}
+    try{historyEntries=await loadHistory();const latestChange=Math.max(0,...historyEntries.filter(e=>e.action==='plan.change').map(e=>e.revision));for(const entry of historyEntries)if(entry.revision<latestChange)entry.canRedo=false;}catch{historyEntries=[];}finally{historyLoading=false;status();}
   }
   function historyAction(redo=false){const entry=historyEntries.find(e=>redo?e.canRedo:e.canUndo);if(entry)void undo(entry.id,redo);}
   async function undo(auditId,redo=false){if(saving||scheduled||offline)return;busy(true);try{const next=await request('/api/plan/undo',{auditId,expectedRevision:state.revision});apply(next);banner('');toast(redo?'Änderung wiederhergestellt.':'Änderung rückgängig gemacht.');}catch(error){banner(error.message);toast(error.message);}finally{busy(false);}}
@@ -101,7 +104,7 @@
     catch(error){banner(error.message);toast(error.message);if(error.status===409)try{apply(await request('/api/bootstrap'));}catch{}return null;}
     finally{busy(false);}
   }
-  team.deletePerson=personId=>administrative('/api/people/'+personId,{expectedRevision:state.revision},'DELETE');
+  team.deletePerson=personId=>administrative('/api/people/'+personId,{expectedRevision:state.revision},'DELETE',{close:false});
   async function togglePublication(){
     if(!admin()||saving||scheduled||offline)return;
     const selectedWeek=dateKey(week),p=period(selectedWeek),published=!p?.published;closeMenu();
@@ -243,9 +246,36 @@
     document.querySelector('#member-sessions').onclick=action(async()=>{await request('/api/team/'+member.userId+'/revoke-sessions',{});toast('Sitzungen beendet.');});
   }
   async function openOutbox(){const messages=await request('/api/local-mail');modal('Lokaler Postausgang',`<p class="team-notice">Für diesen lokalen Test werden E-Mails hier angezeigt. Auf dem Server richtest du SMTP für Einladungen und Passwortlinks ein.</p>${messages.length?messages.map(m=>`<article class="team-mail"><strong>${escape(m.subject)}</strong><p class="modal-note">An ${escape(m.recipient)} · ${new Date(m.createdAt).toLocaleString('de-DE')}</p><pre>${escape(m.text)}</pre></article>`).join(''):'<p>Noch keine Nachrichten.</p>'}`);}
+  const auditLabels={'plan.change':'Plan geändert','plan.undo':'Planänderung rückgängig gemacht','plan.redo':'Planänderung wiederhergestellt','workspace.setup':'Team eingerichtet','invitation.create':'Person eingeladen','invitation.revoke':'Einladung widerrufen','invitation.accept':'Einladung angenommen','member.update':'Konto oder Rechte geändert','member.delete':'Konto gelöscht','person.delete':'Mitarbeitendenprofil gelöscht','sessions.revoke':'Sitzungen beendet','shift.lock':'Schichtsperre geändert','assignment.lock':'Verbindliche Aufgabe geändert','week.update':'Wochenfreigabe geändert'};
+  const auditDay=new Intl.DateTimeFormat('de-DE',{dateStyle:'long',timeZone:'Europe/Berlin'});
+  const auditTime=new Intl.DateTimeFormat('de-DE',{timeStyle:'medium',timeZone:'Europe/Berlin'});
+  function auditEntry(entry){
+    const {action,actorName,createdAt,summary=[],undone,canUndo}=entry;
+    const symbol=({'plan.undo':'undo','plan.redo':'redo','plan.change':'edit','week.update':'clock','shift.lock':'lock','assignment.lock':'lock'})[action]||'users';
+    const lines=items=>items.map(line=>`<li>${escape(line)}</li>`).join('');
+    return `<article class="team-audit-entry">
+      <span class="team-audit-symbol" aria-hidden="true">${icon(symbol)}</span>
+      <div class="team-audit-content">
+        <h4>${escape(auditLabels[action]||action)}</h4>
+        <div class="team-audit-meta"><time datetime="${escape(createdAt)}">${auditTime.format(new Date(createdAt))}</time> · ${escape(actorName)}${entry.detail?.week?' · '+escape(entry.detail.week):''}</div>
+        ${summary.length?`<ul>${lines(summary.slice(0,2))}</ul>`:''}
+        ${summary.length>2?`<details><summary>Weitere Details (${summary.length-2})</summary><ul>${lines(summary.slice(2))}</ul></details>`:''}
+      </div>
+      ${canUndo?`<button type="button" class="team-audit-action" data-undo-audit="${escape(entry.id)}">${icon('undo')} Rückgängig</button>`:undone?'<span class="team-audit-undone">Bereits rückgängig gemacht</span>':''}
+    </article>`;
+  }
   async function openAudit(){
-    const entries=await request('/api/audit'),labels={'plan.change':'Plan geändert','plan.undo':'Planänderung rückgängig gemacht','plan.redo':'Planänderung wiederhergestellt','workspace.setup':'Team eingerichtet','invitation.create':'Person eingeladen','invitation.revoke':'Einladung widerrufen','invitation.accept':'Einladung angenommen','member.update':'Konto oder Rechte geändert','member.delete':'Konto gelöscht','person.delete':'Mitarbeitendenprofil gelöscht','sessions.revoke':'Sitzungen beendet','shift.lock':'Schichtsperre geändert','assignment.lock':'Verbindliche Aufgabe geändert','week.update':'Wochenfreigabe geändert'};
-    modal('Änderungsverlauf',entries.length?`<div class="team-audit-list">${entries.map(e=>`<article class="team-audit-entry"><div class="team-audit-content"><div class="team-audit-heading"><strong>${escape(labels[e.action]||e.action)}</strong><span>${escape(e.actorName)} · <time datetime="${escape(e.createdAt)}">${new Date(e.createdAt).toLocaleString('de-DE',{timeZone:'Europe/Berlin',dateStyle:'short',timeStyle:'medium'})}</time>${e.detail?.week?' · '+escape(e.detail.week):''}</span></div>${(e.summary||[]).map(text=>`<p>${escape(text)}</p>`).join('')}${e.undone?'<p class="team-audit-undone">Bereits rückgängig gemacht</p>':''}</div>${e.canUndo?`<button class="secondary-button" data-undo-audit="${e.id}">Rückgängig</button>`:''}</article>`).join('')}</div>`:'<p>Noch keine Änderungen.</p>');document.querySelector('#modal').classList.add('team-audit-modal');document.querySelectorAll('[data-undo-audit]').forEach(button=>button.onclick=()=>undo(button.dataset.undoAudit));
+    const entries=await loadHistory(),days=new Map();
+    for(const entry of entries){
+      const day=auditDay.format(new Date(entry.createdAt));
+      if(!days.has(day))days.set(day,[]);
+      days.get(day).push(entry);
+    }
+    const body=Array.from(days,([day,items])=>`<section class="team-audit-day"><h3>${day}</h3><div class="team-audit-list">${items.map(auditEntry).join('')}</div></section>`).join('');
+    modal('Änderungsverlauf',body||'<p class="modal-note">Noch keine Änderungen.</p>',{wide:false});
+    const dialog=document.querySelector('#modal');
+    dialog.classList.add('team-audit-modal');
+    dialog.querySelectorAll('[data-undo-audit]').forEach(button=>button.onclick=()=>undo(button.dataset.undoAudit));
   }
   function account(){
     modal('Mein Konto',`<p><strong>${escape(state.member.name)}</strong><br>${escape(state.member.email)}</p><h3>Passwort ändern</h3><form id="team-password-form"><label><span class="field-label">Aktuelles Passwort</span><input name="currentPassword" type="password" required autocomplete="current-password"></label><label><span class="field-label">Neues Passwort</span><input name="newPassword" type="password" required minlength="12" maxlength="128" autocomplete="new-password"></label><label><span class="field-label">Passwort wiederholen</span><input name="repeat" type="password" required minlength="12" autocomplete="new-password"></label><button type="submit" class="primary-button">Passwort speichern</button></form><h3>Zwei-Faktor-Anmeldung</h3><p class="modal-note">${state.member.twoFactorEnabled?'Aktiv. Bei der Anmeldung wird zusätzlich ein Code benötigt.':'Sichere dein Konto zusätzlich mit einer Authenticator-App.'}</p><form id="team-twofactor-form"><label><span class="field-label">Aktuelles Passwort</span><input name="password" type="password" required autocomplete="current-password"></label><button type="submit" class="secondary-button">${state.member.twoFactorEnabled?'Zwei-Faktor-Anmeldung deaktivieren':'Zwei-Faktor-Anmeldung einrichten'}</button></form><div class="form-actions"><button id="team-revoke-own" class="secondary-button">Andere Sitzungen beenden</button><button id="team-logout" class="secondary-button">Abmelden</button></div>`,{wide:false});

@@ -99,10 +99,13 @@ button:focus-visible,a:focus-visible,.segment:focus-visible{outline-color:var(--
 }
 
 /* Einstellungen mit Reitern */
-dialog.settings-dialog{--modal-padding-top:24px;--modal-padding-inline:26px;--modal-heading-gap:18px;width:760px;padding:24px 26px 26px}
-.settings-dialog .modal-top{margin-bottom:18px}
-.settings-layout{display:grid;grid-template-columns:190px minmax(0,1fr);gap:26px;min-height:390px}
-.settings-nav{display:flex;flex-direction:column;gap:4px;border-right:1px solid var(--border);padding-right:16px}
+dialog.settings-dialog{width:760px;height:min(740px,calc(100dvh - 32px));padding:24px 26px 26px;overflow:hidden}
+.settings-dialog #modal-content{height:100%;display:flex;flex-direction:column}
+.settings-dialog .modal-top{flex:none;margin-bottom:18px}
+.settings-layout{display:grid;grid-template-columns:190px minmax(0,1fr);grid-template-rows:minmax(0,1fr);gap:22px;min-height:0;flex:1}
+.settings-nav{display:flex;flex-direction:column;gap:4px;border-right:1px solid var(--border);padding:4px 16px 4px 4px;overflow:auto}
+.settings-panels{min-width:0;overflow:auto;padding:4px;scrollbar-gutter:stable;overscroll-behavior:contain}
+#settings-editor::backdrop{background:color-mix(in srgb,var(--base) 46%,transparent);backdrop-filter:blur(1.5px)}
 .settings-nav button{display:flex;align-items:center;gap:10px;width:100%;padding:10px 12px;border-radius:10px;color:var(--muted);font-size:13px;text-align:left}
 .settings-nav button svg{width:16px;height:16px;flex:none}
 .settings-nav button:hover{background:var(--hover);color:var(--text)}
@@ -125,8 +128,8 @@ dialog.settings-dialog{--modal-padding-top:24px;--modal-padding-inline:26px;--mo
 .update-actions .primary-button:disabled{opacity:.55;cursor:default}
 .update-note{margin-top:14px}
 @media (max-width:700px){
-  .settings-layout{grid-template-columns:1fr;gap:16px;min-height:0}
-  .settings-nav{flex-direction:row;overflow-x:auto;border-right:0;border-bottom:1px solid var(--border);padding:0 0 10px}
+  .settings-layout{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);gap:12px}
+  .settings-nav{flex-direction:row;overflow-x:auto;border-right:0;border-bottom:1px solid var(--border);padding:4px 4px 10px}
   .settings-nav button{width:auto;flex:none;white-space:nowrap}
 }
 
@@ -136,7 +139,7 @@ dialog.settings-dialog{--modal-padding-top:24px;--modal-padding-inline:26px;--mo
 .desktop dialog{max-height:calc(100dvh - 96px)}
 /* Cover the dialog's padding too, so scrolled content cannot peek above the header. */
 dialog{--modal-padding-top:27px;--modal-padding-inline:27px;--modal-heading-gap:24px}
-.desktop dialog .modal-top,.settings-dialog .modal-top{position:sticky;top:calc(-1 * var(--modal-padding-top));z-index:3;background:var(--surface);margin-top:calc(-1 * var(--modal-padding-top));margin-inline:calc(-1 * var(--modal-padding-inline));padding:var(--modal-padding-top) var(--modal-padding-inline) var(--modal-heading-gap);margin-bottom:0}
+.desktop dialog:not(.settings-dialog) .modal-top{position:sticky;top:calc(-1 * var(--modal-padding-top));z-index:3;background:var(--surface);margin-top:calc(-1 * var(--modal-padding-top));margin-inline:calc(-1 * var(--modal-padding-inline));padding:var(--modal-padding-top) var(--modal-padding-inline) var(--modal-heading-gap);margin-bottom:0}
 /* Keep the scrollbar clear of the rounded corners, including on Windows. */
 dialog::-webkit-scrollbar{width:12px;height:12px;background:transparent}
 dialog::-webkit-scrollbar-track{margin-block:18px}

@@ -7,7 +7,7 @@ import {readFileSync} from 'node:fs';
 import {z} from 'zod';
 import {id,date,parse,fail,FlowError,entitySchemas,mondayKey,equal} from './model.mjs';
 import {permissionsSchema,defaultPermissions,visiblePlan,canViewDate,canViewPerson} from './policy.mjs';
-import {transaction,workspace,loadPlan,getPeriods,getMember,audit,bump,writeChanges} from './database.mjs';
+import {transaction,workspace,loadPlan,getPeriods,getMember,audit,auditLimit,bump,writeChanges} from './database.mjs';
 import {passwordHash,provisionUser} from './auth.mjs';
 import {applyCommands,undoCommand,deletePerson} from './planning.mjs';
 import packageInfo from '../package.json' with {type:'json'};
@@ -178,7 +178,7 @@ export function createApp({pool,auth,mail,config}){
     }));
   }));
   app.get('/api/audit',route(async(req,res)=>{
-    const member=await getMember(pool,req.userId),entries=(await pool.query('SELECT id,actor_id,actor_name,action,revision,changes,detail,created_at,undone_by FROM flow_audit ORDER BY created_at DESC LIMIT 200')).rows;
+    const member=await getMember(pool,req.userId),entries=(await pool.query('SELECT id,actor_id,actor_name,action,revision,changes,detail,created_at,undone_by FROM flow_audit ORDER BY created_at DESC,id DESC LIMIT $1',[auditLimit])).rows;
     const periods=await getPeriods(pool);
     const result=entries.filter(entry=>member.role==='admin'||entry.action.startsWith('plan.')&&entry.changes.some(c=>c.collection==='shifts'&&[c.before,c.after].filter(Boolean).some(s=>canViewDate(member,s.date,periods)&&visiblePlan({version:3,people:[],shifts:[s],activities:[],projects:[],taskTypes:[],settings:{}},member,periods).shifts.length)));
     const names=new Map((await pool.query("SELECT id,payload->>'name' AS name FROM flow_entities WHERE collection='people'")).rows.map(p=>[p.id,p.name]));

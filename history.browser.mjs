@@ -39,15 +39,37 @@ try{
   await page.keyboard.type('Hello');await page.keyboard.press('Control+z');
   assert.equal(calls.length,2);
   await page.locator('#team-user-toggle').click();await page.locator('#team-history').click();
+  assert.equal(await page.locator('.team-audit-entry').count(),10);
   const header=page.locator('#modal .modal-top'),before=await header.boundingBox();
   await page.locator('.team-dialog-body').evaluate(el=>el.scrollTop=500);
   assert.equal((await header.boundingBox()).y,before.y);
   assert(await page.locator('.team-dialog-body').evaluate(el=>el.scrollTop>0));
   await page.evaluate(()=>document.querySelector('#modal').close());
+  for(const width of [1280,390]){
+    await page.setViewportSize({width,height:720});
+    await page.locator('#settings-button').click();
+    const settings=page.locator('#modal'),close=page.locator('#modal-close');
+    const bounds=await settings.boundingBox(),closeBounds=await close.boundingBox();
+    for(const tab of ['general','breaks','people','presets']){
+      await page.locator('#settings-tab-'+tab).click();
+      assert.deepEqual(await settings.boundingBox(),bounds);
+      assert.deepEqual(await close.boundingBox(),closeBounds);
+      if(tab==='people'||tab==='presets'){
+        const add=page.locator(tab==='people'?'#new-person':'#new-preset');
+        await add.click();
+        assert.equal(await page.locator('dialog:modal').count(),2);
+        assert(await page.locator('#settings-editor [name=name]').evaluate(el=>document.activeElement===el));
+        await page.keyboard.press('Escape');
+        assert.equal(await page.locator('dialog:modal').count(),1);
+        assert(await add.evaluate(el=>document.activeElement===el));
+      }
+    }
+    await close.click();
+  }
   for(const width of [1920,1366,1000,800]){
     await page.setViewportSize({width,height:900});
     assert(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth),`Layout at ${width}px`);
   }
   assert.deepEqual(errors,[]);
-  console.log('PASS: toolbar undo/redo, keyboard shortcut, native input undo, fixed history header.');
+  console.log('PASS: undo/redo, ten history entries, fixed history header, stable settings bounds and nested editor focus on desktop and mobile.');
 }finally{await browser.close();}

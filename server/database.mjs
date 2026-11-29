@@ -2,6 +2,11 @@ import pg from 'pg';
 import {randomUUID} from 'node:crypto';
 import {collections,emptyPlan,fail} from './model.mjs';
 
+export const auditLimit=10;
+const pruneAudit=`DELETE FROM flow_audit WHERE id IN (
+  SELECT id FROM flow_audit ORDER BY created_at DESC,id DESC OFFSET ${auditLimit}
+)`;
+
 export function createPool(connectionString){return new pg.Pool({connectionString,max:10,connectionTimeoutMillis:10000});}
 export async function migrate(pool){
   await pool.query(`CREATE TABLE IF NOT EXISTS flow_workspace (
@@ -35,9 +40,12 @@ export async function migrate(pool){
   CREATE TABLE IF NOT EXISTS flow_audit (
     id text PRIMARY KEY, actor_id text REFERENCES "user"(id), actor_name text NOT NULL, action text NOT NULL,
     revision bigint, changes jsonb NOT NULL DEFAULT '[]', detail jsonb NOT NULL DEFAULT '{}',
-    created_at timestamptz NOT NULL DEFAULT now(), undone_by text REFERENCES flow_audit(id)
+    created_at timestamptz NOT NULL DEFAULT now(), undone_by text
   );
   CREATE INDEX IF NOT EXISTS flow_audit_time ON flow_audit(created_at DESC);
+  -- Keep the undo marker even if its referenced operation ages out of the history.
+  ALTER TABLE flow_audit DROP CONSTRAINT IF EXISTS flow_audit_undone_by_fkey;
+  ${pruneAudit};
   CREATE TABLE IF NOT EXISTS flow_mail (
     id text PRIMARY KEY, recipient text NOT NULL, subject text NOT NULL, text_body text NOT NULL,
     created_at timestamptz NOT NULL DEFAULT now(), sent_at timestamptz, attempts integer NOT NULL DEFAULT 0, last_error text
@@ -69,6 +77,9 @@ export async function writeChanges(db,changes){
   }
 }
 export async function audit(db,member,action,{changes=[],detail={},revision=null}={}){
-  const auditId=randomUUID();await db.query('INSERT INTO flow_audit(id,actor_id,actor_name,action,revision,changes,detail) VALUES($1,$2,$3,$4,$5,$6,$7)',[auditId,member?.userId||null,member?.name||'System',action,revision,JSON.stringify(changes),JSON.stringify(detail)]);return auditId;
+  const auditId=randomUUID();
+  await db.query('INSERT INTO flow_audit(id,actor_id,actor_name,action,revision,changes,detail,created_at) VALUES($1,$2,$3,$4,$5,$6,$7,clock_timestamp())',[auditId,member?.userId||null,member?.name||'System',action,revision,JSON.stringify(changes),JSON.stringify(detail)]);
+  await db.query(pruneAudit);
+  return auditId;
 }
 export async function bump(db){return Number((await db.query('UPDATE flow_workspace SET revision=revision+1 WHERE id=1 RETURNING revision')).rows[0].revision);}
