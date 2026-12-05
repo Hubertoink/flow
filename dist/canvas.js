@@ -181,7 +181,7 @@ function syncToastLayer(){
 }
 new MutationObserver(records=>{let changed=false;for(const {target,type} of records){if(type!=='attributes'||target.tagName!=='DIALOG')continue;changed=true;const index=toastDialogs.indexOf(target);if(index!==-1)toastDialogs.splice(index,1);if(target.open)toastDialogs.push(target);}if(changed||!toastElement.isConnected)syncToastLayer();}).observe(document.body,{subtree:true,childList:true,attributes:true,attributeFilter:['open']});
 function hideToast(){const el=toastElement;if(!window.document)return;el.hidePopover?.();el.hidden=true;}
-function toast(message,undo){clearTimeout(toastTimer);const el=toastElement;el.innerHTML=`<span>${esc(message)}</span>${undo?'<button>Rückgängig</button>':''}`;el.hidden=false;syncToastLayer();if(undo){if(window.flowTeam)window.flowTeam.attachUndo(el.querySelector('button'));else el.querySelector('button').onclick=()=>{undo();hideToast();};}toastTimer=setTimeout(hideToast,6000);}
+function toast(message,undo){clearTimeout(toastTimer);const el=toastElement;el.innerHTML=`<span>${esc(message)}</span>${undo?'<button>Rückgängig</button>':''}`;el.hidden=false;syncToastLayer();if(undo){if(window.flowTeam)window.flowTeam.attachUndo(el.querySelector('button'));else el.querySelector('button').onclick=()=>{hideToast();undo();};}toastTimer=setTimeout(hideToast,6000);}
 function isoWeek(d){const v=new Date(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate()));v.setUTCDate(v.getUTCDate()+3);return Math.ceil(((v-Date.UTC(v.getUTCFullYear(),0,1))/86400000+1)/7);}
 function refresh(){updatePeopleFilter();renderDock();renderTimeline();window.renderProjects?.();}
 function renderDock(){
@@ -475,7 +475,7 @@ function displayY(s){const open=getShift(editing);return s.y-(peopleFilter===nul
 function animateLayout(change){const before=new Map([...document.querySelectorAll('.shift,.segment')].map(el=>[el.dataset.task||el.dataset.shift,el.getBoundingClientRect()]));change();if(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)return;const after=new Map([...document.querySelectorAll('.shift,.segment')].map(el=>[el.dataset.task||el.dataset.shift,el.getBoundingClientRect()]));document.querySelectorAll('.shift,.segment').forEach(el=>{const old=before.get(el.dataset.task||el.dataset.shift);if(!old||!el.animate)return;const now=after.get(el.dataset.task||el.dataset.shift),parent=el.classList.contains('segment')?el.closest('.shift'):null,previousParent=parent&&before.get(parent.dataset.shift),currentParent=parent&&after.get(parent.dataset.shift);const dx=(old.left-now.left-(previousParent?previousParent.left-currentParent.left:0))/zoom,dy=(old.top-now.top-(previousParent?previousParent.top-currentParent.top:0))/zoom;el.animate([{transform:`translate(${dx}px,${dy}px)`},{transform:'translate(0,0)'}],{duration:260,easing:'cubic-bezier(.22,.68,.18,1)'});});}
 function shiftMarkup(s){
   const p=data.people.find(p=>p.id===s.person);
-  return `<div class="shift ${editing===s.id?'editing':''}" tabindex="0" role="group" data-shift="${s.id}" style="--meta-ink:${s.segments.find(t=>t.offset===0)?taskInk(s.segments.find(t=>t.offset===0)):'#172032'};--person:${p.color};--start:${(s.start-DAY_START)/DAY_SPAN};--duration:${s.length/DAY_SPAN};top:${displayY(s)}px;--task-count:${s.segments.length}" data-tooltip="${esc(p.name)}, ${shiftTime(s)} netto" aria-label="${esc(p.name)}, ${shiftTime(s)} netto"><div class="task-track">${s.segments.toSorted((a,b)=>a.offset-b.offset).map((t,i)=>`<button class="segment" data-task="${t.id}" data-tooltip="${esc(t.label||task(t.type).name)} · ${taskRange(s,t)}" style="--row:${i};--task-ink:${taskInk(t)};--segment:${taskColor(t)};left:${t.offset/s.length*100}%;width:${t.duration/s.length*100}%" aria-label="${esc(t.label||task(t.type).name)}, ${fmtTime(s.start+t.offset)} bis ${fmtTime(s.start+t.offset+t.duration)}"><span class="task-caption"><b>${esc(t.label||task(t.type).name)}</b><time class="task-time">${taskRange(s,t)}</time></span><span class="task-outside" aria-hidden="true"><b>${esc(t.label||task(t.type).name)}</b><time class="task-time">${taskRange(s,t)}</time></span><span class="task-resize task-start" data-edge="task-start" data-tooltip="Aufgabenbeginn ziehen"></span><span class="task-resize" data-edge="task-end" data-tooltip="Aufgabenende ziehen"></span></button>`).join('')}</div><span class="shift-meta"><span class="shift-name">${esc(p.name)}</span><time class="shift-time">${shiftTime(s)}</time></span><button class="shift-edit" data-tooltip="Bearbeitungsmodus umschalten" aria-pressed="${editing===s.id}" aria-label="${esc(p.name)} bearbeiten">${icon('edit')}</button>${editing===s.id?`<button class="shift-copy" data-tooltip="Schicht kopieren" aria-label="Schicht von ${esc(p.name)} kopieren">${icon('copy')}</button>`:''}<span class="resize-handle start" data-edge="start" data-tooltip="Schichtbeginn ändern"></span><span class="resize-handle end" data-edge="end" data-tooltip="Schichtende ändern"></span></div>`;
+  return `<div class="shift ${editing===s.id?'editing':''}" tabindex="0" role="group" data-shift="${s.id}" style="--meta-ink:${s.segments.find(t=>t.offset===0)?taskInk(s.segments.find(t=>t.offset===0)):'#172032'};--person:${p.color};--start:${(s.start-DAY_START)/DAY_SPAN};--duration:${s.length/DAY_SPAN};top:${displayY(s)}px;--task-count:${s.segments.length}" data-tooltip="${esc(p.name)}, ${shiftTime(s)} netto" aria-label="${esc(p.name)}, ${shiftTime(s)} netto"><div class="task-track">${s.segments.toSorted((a,b)=>a.offset-b.offset).map((t,i)=>`<button class="segment" data-task="${t.id}" data-tooltip="${esc(t.label||task(t.type).name)} · ${taskRange(s,t)}" style="--row:${i};--task-ink:${taskInk(t)};--segment:${taskColor(t)};left:${t.offset/s.length*100}%;width:${t.duration/s.length*100}%" aria-label="${esc(t.label||task(t.type).name)}, ${fmtTime(s.start+t.offset)} bis ${fmtTime(s.start+t.offset+t.duration)}"><span class="task-caption"><b>${esc(t.label||task(t.type).name)}</b><time class="task-time">${taskRange(s,t)}</time></span><span class="task-outside" aria-hidden="true"><b>${esc(t.label||task(t.type).name)}</b><time class="task-time">${taskRange(s,t)}</time></span><span class="task-resize task-start" data-edge="task-start" data-tooltip="Aufgabenbeginn ziehen"></span><span class="task-resize" data-edge="task-end" data-tooltip="Aufgabenende ziehen"></span></button>`).join('')}</div><span class="shift-meta"><span class="shift-name">${esc(p.name)}</span><time class="shift-time">${shiftTime(s)}</time></span><button class="shift-edit" data-tooltip="Bearbeitungsmodus umschalten" aria-pressed="${editing===s.id}" aria-label="${esc(p.name)} bearbeiten">${icon('edit')}</button>${editing===s.id?`<button type="button" class="shift-delete" data-tooltip="Schicht löschen" aria-label="Schicht von ${esc(p.name)} löschen">${icon('trash')}</button><button class="shift-copy" data-tooltip="Schicht kopieren" aria-label="Schicht von ${esc(p.name)} kopieren">${icon('copy')}</button>`:''}<span class="resize-handle start" data-edge="start" data-tooltip="Schichtbeginn ändern"></span><span class="resize-handle end" data-edge="end" data-tooltip="Schichtende ändern"></span></div>`;
 }
 function miniShiftMarkup(s){
   const p=data.people.find(p=>p.id===s.person),range=shiftTime(s);
@@ -516,10 +516,10 @@ function renderTimeline(){
   grid.querySelectorAll('.shift').forEach(el=>{
     el.onpointerdown=startGesture;
     el.oncontextmenu=e=>{e.preventDefault();e.stopPropagation();const target=e.target.closest('[data-task]')||[...el.querySelectorAll('.segment')].find(segment=>{const r=segment.getBoundingClientRect();return r.width>0&&r.height>0&&e.clientX>=r.left&&e.clientX<=r.right&&e.clientY>=r.top&&e.clientY<=r.bottom;});showToolkit(el.dataset.shift,target?.dataset.task);};
-    el.ondblclick=e=>{if(suppressClick||e.target.closest('.shift-edit,.shift-copy,.task-copy,.team-shift-lock'))return;e.stopPropagation();showToolkit(el.dataset.shift,e.target.closest('[data-task]')?.dataset.task);};
+    el.ondblclick=e=>{if(suppressClick||e.target.closest('.shift-edit,.shift-copy,.shift-delete,.task-copy,.team-shift-lock'))return;e.stopPropagation();showToolkit(el.dataset.shift,e.target.closest('[data-task]')?.dataset.task);};
     if(editing===el.dataset.shift){const s=getShift(el.dataset.shift);el.querySelector('.task-track').insertAdjacentHTML('beforeend',s.segments.toSorted((a,b)=>a.offset-b.offset).map((t,i)=>`<button class="task-copy" data-copy-task="${t.id}" style="--row:${i};--task-ink:${taskInk(t)};left:calc(${(t.offset+t.duration)/s.length*100}% - 27px)" data-tooltip="Aufgabe kopieren" aria-label="${esc(t.label||task(t.type).name)} kopieren">${icon('copy')}</button>`).join(''));}
-    el.onclick=e=>{e.stopPropagation();if(suppressClick)return;selected=el.dataset.shift;if(e.target.closest('.task-copy'))copyTask(el.dataset.shift,e.target.closest('.task-copy').dataset.copyTask);else if(e.target.closest('.shift-copy')){copyShift(el.dataset.shift);}else if(e.target.closest('.shift-edit')){toggleEditing(el.dataset.shift);}else if(copyPicked&&copiedDay)placeDayCopy(el.closest('.day-cell').dataset.date);else if(copyPicked&&copiedTask){const s=getShift(el.dataset.shift);placeTaskCopy(s,hourAt(el.parentElement,e.clientX)-s.start);}else if(!copyPicked&&editing!==el.dataset.shift){toggleEditing(el.dataset.shift);}else if(editing===el.dataset.shift&&e.target.closest('[data-task]'))showToolkit(el.dataset.shift,e.target.closest('[data-task]').dataset.task);};
-    el.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){if(e.target.closest('.shift-edit,.shift-copy,.task-copy'))return;e.preventDefault();if(copyPicked&&copiedDay){placeDayCopy(el.closest('.day-cell').dataset.date);return;}if(copyPicked&&copiedTask){const s=getShift(el.dataset.shift),t=s.segments.find(t=>t.id===e.target.closest('[data-task]')?.dataset.task);placeTaskCopy(s,t?.offset||0);return;}const taskId=e.target.closest('[data-task]')?.dataset.task;if(taskId&&editing===el.dataset.shift)showToolkit(el.dataset.shift,taskId);else toggleEditing(el.dataset.shift);}if(e.key==='ArrowLeft'||e.key==='ArrowRight'){if(e.target.closest('.task-copy'))return;e.preventDefault();const s=getShift(el.dataset.shift);s.start=clamp(s.start+(e.key==='ArrowRight'?.25:-.25),8,DAY_END-s.length);persist();renderTimeline();document.querySelector(`[data-shift="${s.id}"]`)?.focus();}};
+    el.onclick=e=>{e.stopPropagation();if(suppressClick)return;selected=el.dataset.shift;if(e.target.closest('.shift-delete'))deleteShift(getShift(el.dataset.shift));else if(e.target.closest('.task-copy'))copyTask(el.dataset.shift,e.target.closest('.task-copy').dataset.copyTask);else if(e.target.closest('.shift-copy')){copyShift(el.dataset.shift);}else if(e.target.closest('.shift-edit')){toggleEditing(el.dataset.shift);}else if(copyPicked&&copiedDay)placeDayCopy(el.closest('.day-cell').dataset.date);else if(copyPicked&&copiedTask){const s=getShift(el.dataset.shift);placeTaskCopy(s,hourAt(el.parentElement,e.clientX)-s.start);}else if(!copyPicked&&editing!==el.dataset.shift){toggleEditing(el.dataset.shift);}else if(editing===el.dataset.shift&&e.target.closest('[data-task]'))showToolkit(el.dataset.shift,e.target.closest('[data-task]').dataset.task);};
+    el.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){if(e.target.closest('.shift-edit,.shift-copy,.shift-delete,.task-copy'))return;e.preventDefault();if(copyPicked&&copiedDay){placeDayCopy(el.closest('.day-cell').dataset.date);return;}if(copyPicked&&copiedTask){const s=getShift(el.dataset.shift),t=s.segments.find(t=>t.id===e.target.closest('[data-task]')?.dataset.task);placeTaskCopy(s,t?.offset||0);return;}const taskId=e.target.closest('[data-task]')?.dataset.task;if(taskId&&editing===el.dataset.shift)showToolkit(el.dataset.shift,taskId);else toggleEditing(el.dataset.shift);}if(e.key==='ArrowLeft'||e.key==='ArrowRight'){if(e.target.closest('.task-copy,.shift-delete'))return;e.preventDefault();const s=getShift(el.dataset.shift);s.start=clamp(s.start+(e.key==='ArrowRight'?.25:-.25),8,DAY_END-s.length);persist();renderTimeline();document.querySelector(`[data-shift="${s.id}"]`)?.focus();}};
   });
 }
 function toggleEditing(id){const next=editing===id?null:id;animateLayout(()=>{closePanel();editing=next;selected=next;renderTimeline();});if(next)document.querySelector(`[data-shift="${id}"]`)?.classList.add('edit-cue');document.querySelector(`[data-shift="${id}"] .shift-edit`)?.focus();}
@@ -625,6 +625,26 @@ function addTask(s,type,offset){
   if(s.segments.length){const gap=findGap(s,offset,1);if(gap)Object.assign(t,gap);else{const target=s.segments.find(x=>offset>=x.offset&&offset<=x.offset+x.duration)||s.segments.at(-1);if(target.duration<.5){toast('Für eine weitere Aufgabe werden mindestens 30 Minuten benötigt.');return;}t.duration=Math.min(1,target.duration-.25);if(offset<target.offset+target.duration/2){t.offset=target.offset;target.offset+=t.duration;target.duration-=t.duration;}else{target.duration-=t.duration;t.offset=target.offset+target.duration;}}}
   s.segments.push(t);editing=s.id;selected=s.id;persist();renderTimeline();if(type==='flex'){showToolkit(s.id,t.id);$('#task-label')?.select();}
 }
+function deleteShift(s){
+  if(window.flowTeam?.deleteShiftReason(s))return;
+  const index=data.shifts.indexOf(s);
+  if(index<0)return;
+  const activityIds=new Set(s.segments.map(t=>t.activityId));
+  const activities=data.activities.filter(a=>activityIds.has(a.id));
+  data.shifts.splice(index,1);
+  if(editing===s.id)editing=null;
+  closePanel();persist();refresh();
+  document.querySelector(`.day-cell[data-date="${s.date}"]`)?.focus({preventScroll:true});
+  toast('Schicht gelöscht.',()=>{
+    if(data.shifts.some(other=>other.person===s.person&&other.date===s.date)){
+      toast('Diese Person hat an diesem Tag inzwischen eine andere Schicht.');return;
+    }
+    data.shifts.splice(index,0,s);
+    placeInDay(s,s.y-1);
+    data.activities.push(...activities.filter(a=>!data.activities.some(other=>other.id===a.id)));
+    persist();refresh();
+  });
+}
 function removeTask(s,t){
   // Removing an assignment leaves a gap; neighbouring task times stay explicit.
   s.segments=s.segments.filter(x=>x!==t);
@@ -702,7 +722,7 @@ function showToolkit(id,taskId){
   }
   $('#task-label')?.addEventListener('change',e=>{t.label=e.target.value.trim()||task(t.type).name;persist();renderTimeline();});
   $('#tool-add')?.addEventListener('click',()=>addTask(s,'flex',0));
-  $('#delete-shift').onclick=()=>{const before=structuredClone(data.shifts);if(t)removeTask(s,t);else data.shifts=data.shifts.filter(x=>x!==s);persist();closePanel();renderTimeline();toast(t?'Aufgabe gelöscht.':'Schicht gelöscht.',()=>{data.shifts=before;persist();refresh();});};
+  $('#delete-shift').onclick=()=>{if(!t){deleteShift(s);return;}const before=structuredClone(data.shifts);removeTask(s,t);persist();closePanel();renderTimeline();toast('Aufgabe gelöscht.',()=>{data.shifts=before;persist();refresh();});};
   $('#toolkit-form').onsubmit=e=>{e.preventDefault();const start=toHour($('#tool-start').value),end=toHour($('#tool-end').value);if(!Number.isFinite(start)||!Number.isFinite(end)||end-start<.25||start<8||end>DAY_END){$('#tool-error').textContent='Bitte eine Zeit zwischen 08:00 und 24:00 wählen.';return;}
     if(t){const offset=start-s.start;if(offset<0||end>s.start+s.length||s.segments.some(x=>x!==t&&offset<x.offset+x.duration&&end-s.start>x.offset)){$('#tool-error').textContent='Aufgaben müssen ohne Überlappung innerhalb der Schicht liegen.';return;}t.offset=offset;t.duration=end-start;}
     else {if(s.segments.some(x=>x.offset+x.duration>end-start)){$('#tool-error').textContent='Die Aufgaben passen nicht in diese Schicht. Bitte zuerst kürzen oder verschieben.';return;}s.start=start;s.length=end-start;}
@@ -713,12 +733,14 @@ function showToolkit(id,taskId){
 }
 // Pointer capture keeps dragging stable at cell boundaries and on touch screens.
 function startGesture(e){
-  if(e.button!==0||copyPicked||e.target.closest('.shift-edit,.shift-copy,.task-copy')||e.target.classList.contains('task-track'))return;const el=e.currentTarget,s=getShift(el.dataset.shift),t=editing===s.id?s.segments.find(t=>t.id===e.target.closest('[data-task]')?.dataset.task):null,edge=e.target.closest('[data-edge]')?.dataset.edge;
+  if(gesture||e.button!==0||copyPicked||e.target.closest('.shift-edit,.shift-copy,.shift-delete,.task-copy')||e.target.classList.contains('task-track'))return;
+  const el=e.currentTarget,s=getShift(el.dataset.shift),edge=e.target.closest('[data-edge]')?.dataset.edge;
+  const t=editing===s.id?s.segments.find(t=>t.id===e.target.closest('[data-task]')?.dataset.task):null;
   if(window.flowTeam&&!(t?window.flowTeam.checkTasks(s,t):window.flowTeam.checkTime(s)))return;
   gesture={el,s,t,edge,x:e.clientX,y:e.clientY,grabY:(e.clientY-el.getBoundingClientRect().top)/zoom,positions:data.shifts.map(shift=>({id:shift.id,y:shift.y})),before:structuredClone(s),original:structuredClone(s),width:el.parentElement.getBoundingClientRect().width,moved:false,pointer:e.pointerId};
 }
 document.addEventListener('pointermove',e=>{
-  const g=gesture;if(!g)return;if(!g.moved&&Math.hypot(e.clientX-g.x,e.clientY-g.y)<5)return;
+  const g=gesture;if(!g||(e.pointerId!=null&&g.pointer!==e.pointerId))return;if(!g.moved&&Math.hypot(e.clientX-g.x,e.clientY-g.y)<5)return;
   // Capture only actual drags: capturing on pointerdown retargets task clicks to the shift.
   if(!g.moved)g.el.setPointerCapture(g.pointer);
   e.preventDefault();g.moved=true;g.el.classList.remove('edit-cue');$('#detail').hidden=true;document.body.classList.add('is-dragging');
@@ -732,8 +754,28 @@ document.addEventListener('pointermove',e=>{
   s.segments.forEach(t=>{const button=g.el.querySelector(`[data-copy-task="${t.id}"]`);if(button)button.style.left=`calc(${(t.offset+t.duration)/s.length*100}% - 27px)`;});
 updateTaskLabels();
 },{passive:false});
-function endGesture(cancel=false){const g=gesture;if(!g)return;gesture=null;document.body.classList.remove('is-dragging');if(cancel){Object.assign(g.s,g.original);g.positions.forEach(position=>{const shift=getShift(position.id);if(shift)shift.y=position.y;});}if(g.moved){suppressClick=true;if(!cancel){if(g.t&&g.outside){const before=structuredClone(g.original);removeTask(g.s,g.t);toast('Aufgabe entfernt.',()=>{Object.assign(g.s,before);persist();renderTimeline();});}persist();}renderTimeline();setTimeout(()=>suppressClick=false,0);}}
-document.addEventListener('pointerup',()=>endGesture());document.addEventListener('pointercancel',()=>endGesture(true));
+function endGesture(cancel=false,event){
+  const g=gesture;
+  if(!g||(event?.pointerId!=null&&g.pointer!==event.pointerId))return;
+  gesture=null;document.body.classList.remove('is-dragging');
+  if(cancel){
+    Object.assign(g.s,g.original);
+    g.positions.forEach(position=>{const shift=getShift(position.id);if(shift)shift.y=position.y;});
+  }
+  if(!g.moved)return;
+  suppressClick=true;
+  setTimeout(()=>suppressClick=false,0);
+  if(!cancel){
+    if(g.t&&g.outside){
+      const before=structuredClone(g.original);removeTask(g.s,g.t);
+      toast('Aufgabe entfernt.',()=>{Object.assign(g.s,before);persist();renderTimeline();});
+    }
+    persist();
+  }
+  renderTimeline();
+}
+document.addEventListener('pointerup',e=>endGesture(false,e));
+document.addEventListener('pointercancel',e=>endGesture(true,e));
 function modalTop(title,id='modal'){return `<div class="modal-top"><h2 id="${id}-title">${title}</h2><button type="button" class="icon-button" id="${id}-close" aria-label="Schließen">${icon('close')}</button></div>`;}
 function openModal(html,onClose=()=>$('#modal').close()){closePanel();$('#modal').classList.remove('settings-dialog');$('#modal-content').innerHTML=html;if(!$('#modal').open)$('#modal').showModal();$('#modal-close').onclick=onClose;$('#modal').oncancel=event=>{event.preventDefault();onClose();};$('#modal').scrollTop=0;}
 function openSettingsEditor(title,body,onClose){
@@ -928,7 +970,7 @@ for(const type of ['dragenter','dragover'])weekCopySurface.addEventListener(type
 weekCopySurface.addEventListener('dragleave',e=>{if(!weekCopySurface.contains(e.relatedTarget))clearWeekCopyPreview();});
 weekCopySurface.addEventListener('drop',e=>{if(drag?.kind!=='week-copy')return;e.preventDefault();e.stopPropagation();clearDrop();placeWeekCopy();},true);
 function pastePickedWeek(e){
-  if(!copyPicked||!copiedWeek||suppressClick||e.target.closest('.day-copy,.shift-edit,.shift-copy,.task-copy'))return;
+  if(!copyPicked||!copiedWeek||suppressClick||e.target.closest('.day-copy,.shift-edit,.shift-copy,.shift-delete,.task-copy'))return;
   if(e.type==='keydown'&&!['Enter',' '].includes(e.key))return;
   e.preventDefault();e.stopPropagation();placeWeekCopy();
 }

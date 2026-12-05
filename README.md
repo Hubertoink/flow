@@ -65,6 +65,8 @@ Größenänderungen öffnen die Schicht nicht versehentlich.
 
 Ein Doppelklick auf eine ausgeklappte Aufgabe öffnet ihre Zeiten, Bezeichnung
 und **Aufgabe löschen**. Die zugehörige Schicht bleibt beim Löschen erhalten.
+Der Papierkorb oben links an der geöffneten Schicht löscht die ganze Schicht.
+**Rückgängig** stellt die Schicht mitsamt ihren Aufgaben wieder her.
 Die Teamversion bestätigt das Speichern ohne Ausblenden der Oberfläche und
 ohne erneuten Canvas-Aufbau, wenn der Server den dargestellten Plan bestätigt.
 

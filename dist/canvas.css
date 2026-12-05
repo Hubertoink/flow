@@ -48,6 +48,17 @@
 .shift.editing .task-caption{padding:0;align-items:baseline}.shift.editing .task-resize:after{top:12px;bottom:12px;right:3px;border-radius:1px;background:#17203250}.shift.editing .task-start:after{left:3px;right:auto}
 .shift.editing .shift-edit,.shift.editing .shift-copy{color:#d2dbea;background:#ffffff0c}.shift.editing .shift-edit:hover,.shift.editing .shift-copy:hover{background:#ffffff20}
 .shift.editing .resize-handle:after{background:#c7d1e580}
+.shift.editing:has(.shift-delete){container-type:inline-size}
+.shift-delete{position:absolute;left:5px;top:2px;z-index:9;width:24px;height:24px;display:grid;place-items:center;padding:4px;border-radius:50%;background:var(--hover);color:var(--text);cursor:pointer}
+.shift-delete svg{width:14px;height:14px}
+.shift-delete:enabled:is(:hover,:focus-visible,:active){background:#b83240;color:#fff}
+.shift-delete:disabled{opacity:.45;cursor:default}
+.shift.editing:has(.shift-delete) .shift-meta{left:32px}
+@container (max-width:76px){
+  .shift-delete{top:-26px;left:0;background:var(--surface);box-shadow:0 0 0 1px var(--border)}
+  .shift.editing:has(.shift-delete) .shift-meta{left:6px}
+}
+@media print{.shift-delete{display:none!important}.shift.editing:has(.shift-delete) .shift-meta{left:11px}}
 .edit-cue .segment{animation-delay:270ms}.edit-cue .segment:nth-child(even){animation-delay:305ms}
 
 .shift.editing .task-track{pointer-events:auto}

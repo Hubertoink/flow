@@ -278,7 +278,7 @@ function buildCanvasExport(snapshot,expanded){
       const label=`${snapshot.people.find(p=>p.id===s.person).name}, ${time} netto`;
       bar.title=label;bar.setAttribute('aria-label',label);
       const y=Math.max(s.y,bottom),extra=expanded&&s.segments.length?12+s.segments.length*48:0;
-      bar.classList.toggle('editing',expanded);bar.style.top=y+'px';bar.querySelectorAll('.shift-edit,.shift-copy,.task-copy,.resize-handle,.task-resize').forEach(el=>el.remove());
+      bar.classList.toggle('editing',expanded);bar.style.top=y+'px';bar.querySelectorAll('.shift-edit,.shift-copy,.shift-delete,.task-copy,.resize-handle,.task-resize').forEach(el=>el.remove());
       bar.removeAttribute('tabindex');bar.querySelectorAll('button').forEach(el=>el.tabIndex=-1);
       cell.append(bar);bottom=y+44+extra+24;
     });

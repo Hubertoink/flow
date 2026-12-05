@@ -61,6 +61,25 @@ assert.equal(all('.shift').length,0);assert.equal(all('.person-name').length,0);
   });
   assert.equal(account.window.runCanvasCode('dateKey(week)'),nextWeek);account.window.close();viewDom.window.close();
 }
+// Undoing shift deletion restores its slot, assignments and daily activity.
+{
+  const instance=boot(),win=instance.window,doc=win.document,run=code=>win.runCanvasCode(code);
+  const state=()=>JSON.parse(win.localStorage.getItem('flow-plan-v1'));
+  run(`data.shifts=[
+    {id:'remove-me',person:'lea',date:dateKey(week),start:10,length:6,y:32,segments:[{id:'my-task',type:'admin',offset:1,duration:2}]},
+    {id:'keep-me',person:'niko',date:dateKey(week),start:12,length:4,y:88,segments:[]}
+  ];persist();refresh()`);
+  const before=state(),findShift=()=>doc.querySelector('[data-shift="remove-me"]');
+  assert.equal(doc.querySelector('.shift-delete'),null);
+  findShift().querySelector('.shift-edit').click();
+  findShift().querySelector('.shift-delete').click();
+  assert.equal(findShift(),null);assert.deepEqual(state().shifts.map(s=>s.id),['keep-me']);
+  assert.equal(state().activities.length,0);
+  doc.querySelector('#toast button').click();
+  assert.deepEqual(state().shifts,before.shifts);
+  assert.deepEqual(state().activities,before.activities);
+  win.close();
+}
 // Deleting a task leaves its time unassigned, without extending either neighbour.
 for(const [neighbour,offset,openOffset] of [['next',2.5,3.5],['previous',2,4.5],['both',2,3]])for(const method of ['dialog','drag']){
   const removalDom=boot(),rw=removalDom.window,rd=rw.document,rq=s=>rd.querySelector(s),run=code=>rw.runCanvasCode(code),state=()=>JSON.parse(rw.localStorage.getItem('flow-plan-v1'));

@@ -84,6 +84,7 @@
   function historyAction(redo=false){const entry=historyEntries.find(e=>redo?e.canRedo:e.canUndo);if(entry)void undo(entry.id,redo);}
   async function undo(auditId,redo=false){if(saving||scheduled||offline)return;busy(true);try{const next=await request('/api/plan/undo',{auditId,expectedRevision:state.revision});apply(next);banner('');toast(redo?'Änderung wiederhergestellt.':'Änderung rückgängig gemacht.');}catch(error){banner(error.message);toast(error.message);}finally{busy(false);}}
   team.checkTime=(s,action)=>check(timeReason(s,action));team.checkTasks=(s,t)=>check(taskReason(s,t));
+  team.deleteShiftReason=s=>timeReason(s,'delete')||(s.segments.length?taskReason(s):'')||(s.segments.some(t=>t.locked)?'Diese Schicht enthält verbindliche Aufgaben.':'');
   team.canCreate=(person,date,withTasks=false)=>!timeReason({person,date,lock:'open'},'create')&&(!withTasks||can('tasks',person));
   team.canTasks=s=>!taskReason(s);team.canActivities=()=>admin()||state.member.permissions.manageActivities;
   team.checkActivities=()=>check(admin()||state.member.permissions.manageActivities?'':'Gemeinsame Tagesaufgaben darfst du nicht bearbeiten.');
@@ -141,6 +142,11 @@
     document.querySelectorAll('.shift').forEach(element=>{
       const s=getShift(element.dataset.shift);if(!s)return;
       element.classList.toggle('team-readonly',!!timeReason(s));
+      const remove=element.querySelector('.shift-delete');
+      if(remove){
+        const reason=team.deleteShiftReason(s);
+        remove.disabled=!!reason;remove.dataset.tooltip=reason||'Schicht löschen';
+      }
       if(admin()&&!element.querySelector('.team-shift-lock')){
         const button=document.createElement('button');button.className='team-shift-lock';button.type='button';button.innerHTML=icon('key');button.setAttribute('aria-label','Fixierung der Schicht ändern');button.dataset.tooltip='Schicht fixieren';
         button.setAttribute('aria-haspopup','menu');button.setAttribute('aria-expanded','false');
@@ -163,7 +169,7 @@
     status();
   }
   team.decorateToolkit=(s,t,panel)=>{
-    const reason=t?taskReason(s,t):timeReason(s),removeReason=t?reason:timeReason(s,'delete')||s.segments.some(t=>t.locked)&&'Enthält verbindliche Aufgaben.';
+    const reason=t?taskReason(s,t):timeReason(s),removeReason=t?reason:team.deleteShiftReason(s);
     panel.querySelectorAll('#tool-start,#tool-end,#task-label,#task-color,.color-swatch,.random-color,#toolkit-form .primary-button').forEach(el=>el.disabled=!!reason);
     panel.querySelector('.team-task-reason')?.remove();
     if(reason)panel.insertAdjacentHTML('beforeend',`<p class="modal-note team-task-reason">${escape(reason)}</p>`);
