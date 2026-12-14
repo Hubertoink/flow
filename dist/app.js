@@ -1,4 +1,21 @@
 const icon=name=>lucideIcons[name]||lucideIcons.plus;
+// Use the planner's host OS, including when a Linux server serves a Windows browser.
+const planShortcuts=(()=>{
+  const platform=navigator.userAgentData?.platform||navigator.platform||'';
+  const apple=/^(Mac|iPhone|iPod|iPad|iOS)/i.test(platform);
+  const modifier=apple?'Meta':'Control';
+  const redo=apple?['Shift+Z']:/^Win/i.test(platform)?['Y','Shift+Z']:['Shift+Z','Y'];
+  function shortcut(keys){
+    const aria=keys.map(key=>modifier+'+'+key).join(' ');
+    const label=keys.map(key=>apple?('⌘'+key).replace('⌘Shift+','⇧⌘'):'Strg+'+key.replace('Shift+','Umschalt+')).join(' / ');
+    return {aria,label,matches:event=>{
+      const primary=apple?event.metaKey&&!event.ctrlKey:event.ctrlKey&&!event.metaKey;
+      if(!primary||event.altKey)return false;
+      return keys.includes((event.shiftKey?'Shift+':'')+event.key.toUpperCase());
+    }};
+  }
+  return {print:shortcut(['P']),undo:shortcut(['Z']),redo:shortcut(redo)};
+})();
 function hydrate(root=document){root.querySelectorAll('[data-icon]').forEach(e=>{e.insertAdjacentHTML('afterbegin',icon(e.dataset.icon));e.removeAttribute('data-icon')})}
 const $=s=>document.querySelector(s), esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const tasks=[{id:'prep',name:'Vorbereitung',short:'Vorbereitung',color:'#c482b9'},{id:'admin',name:'Admin',short:'Admin',color:'#dba8c4'},{id:'open',name:'Offener Bereich',short:'Offener Bereich',color:'#c5cdd7'},{id:'project',name:'Projekte',short:'Medienwerkstatt',color:'#85b9e2'},{id:'homework',name:'Hausaufgabenhilfe',short:'Hausaufgabenhilfe',color:'#e6b078'},{id:'holiday',name:'Ferienprogramm',short:'Ferienprogramm',color:'#ad95df'},{id:'planning',name:'Planung',short:'Planung',color:'#8cbea7'}];

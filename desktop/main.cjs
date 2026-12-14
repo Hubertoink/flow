@@ -150,7 +150,7 @@ function createWindow(){
     item.setSaveDialogOptions({title:'Flow! Export speichern',defaultPath:path.join(app.getPath('downloads'),path.basename(item.getFilename()))});
   });
   Menu.setApplicationMenu(Menu.buildFromTemplate([
-    {label:'Datei',submenu:[{label:'Drucken',accelerator:'Ctrl+P',click:(_item,focused)=>focused?.webContents.print()}, {type:'separator'},{role:'quit',label:'Beenden'}]},
+    {label:'Datei',submenu:[{label:'Drucken',accelerator:'CommandOrControl+P',click:(_item,focused)=>focused?.webContents.print()}, {type:'separator'},{role:'quit',label:'Beenden'}]},
     {label:'Bearbeiten',submenu:[{role:'undo',label:'Rückgängig'},{role:'redo',label:'Wiederholen'},{type:'separator'},{role:'cut',label:'Ausschneiden'},{role:'copy',label:'Kopieren'},{role:'paste',label:'Einfügen'},{role:'selectAll',label:'Alles auswählen'}]},
     {label:'Ansicht',submenu:[{role:'reload',label:'Neu laden'},{role:'togglefullscreen',label:'Vollbild'}]},
   ]));

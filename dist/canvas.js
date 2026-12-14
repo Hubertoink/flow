@@ -1036,6 +1036,8 @@ document.addEventListener('focusin',event=>{if(!event.target.closest('#people-fi
 document.addEventListener('keydown',event=>{if(event.key==='Escape'&&!$('#people-filter').hidden){event.preventDefault();event.stopImmediatePropagation();closePeopleFilter(true);}},true);
 $('#prev').onclick=()=>changeWeek(-7);$('#next').onclick=()=>changeWeek(7);$('#today').onclick=()=>{week=monday(parseDate(todayKey()));changeWeek(0);};
 $('#settings-button').onclick=()=>openSettings();
+$('#menu [data-action=print] kbd').textContent=planShortcuts.print.label;
+$('#menu [data-action=print]').setAttribute('aria-keyshortcuts',planShortcuts.print.aria);
 if(window.flowDesktop?.openTeam){
   $('#settings-button').insertAdjacentHTML('beforebegin',`<button type="button" class="icon-button" id="desktop-team" aria-label="Startauswahl öffnen" data-tooltip="Startauswahl · Lokal oder online planen">${icon('users')}</button>`);
   $('#desktop-team').onclick=()=>location.replace('start.html');

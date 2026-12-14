@@ -159,4 +159,4 @@ Pushes auf `main` ver?ffentlichen nach erfolgreichen Tests `ghcr.io/hubertoink/f
 
 Die Schichtfixierung ?ffnet sich ?ber das Schl?sselicon neben dem Bearbeiten-Stift. Es erscheint beim Hover, Tastaturfokus und auf Touchger?ten. Aufgaben k?nnen weiterhin einzeln als verbindlich festgelegt werden.
 
-Die Icons links vom Personenfilter bieten Undo (Strg+Z / Cmd+Z) und Redo (Strg+Umschalt+Z / Strg+Y). In Eingabefeldern bleibt die native Textbearbeitung erhalten. Neue Planaktionen verwerfen die Redo-Auswahl. Beide Aktionen beachten Rechte, Sperren und Konflikte. Der Kopfbereich des Verlaufs bleibt beim Scrollen sichtbar.
+Die Schaltflächen links vom Personenfilter zeigen die Tastenkürzel des verwendeten Geräts. Unter Windows und Linux gelten **Strg+Z** für Rückgängig, **Strg+Y** oder **Strg+Umschalt+Z** für Wiederherstellen und **Strg+P** für Drucken. Auf dem Mac gelten **⌘Z**, **⇧⌘Z** und **⌘P**. In Eingabefeldern bleibt die native Textbearbeitung erhalten. Neue Planaktionen verwerfen die Redo-Auswahl. Beide Aktionen beachten Rechte, Sperren und Konflikte. Der Kopfbereich des Verlaufs bleibt beim Scrollen sichtbar.

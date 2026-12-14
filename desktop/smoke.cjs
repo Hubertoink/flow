@@ -49,6 +49,8 @@ const {app,BrowserWindow,session}=require('electron');
     team.destroy();
     teamSession.protocol.unhandle('https');
     await navigate('#start-local');
+    const printHint=await run("document.querySelector('[data-action=print] kbd').textContent");
+    if(printHint!==(process.platform==='darwin'?'⌘P':'Strg+P'))throw new Error('Incorrect print shortcut: '+printHint);
     await navigate('#desktop-team');
     if(await run("document.querySelector('#team-host').textContent")!==origin)throw new Error('Team address was not remembered');
     await run("document.querySelector('#edit-team').click(); document.querySelector('#forget-team').click()");

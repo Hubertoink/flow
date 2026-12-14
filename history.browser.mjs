@@ -12,6 +12,11 @@ try{
   const bootstrap={plan:emptyPlan(),preferences:{},revision:1,periods:[],member:{userId:'test',name:'Test',role:'admin'},organization:'Test',version:'test'};
   let entries=Array.from({length:60},(_,i)=>({id:String(i),revision:60-i,action:'plan.change',actorName:'Test',createdAt:new Date().toISOString(),summary:['Test change'],canUndo:true})),calls=[];
   await page.addInitScript(value=>window.flowTeam={bootstrap:value,initialPlan:value.plan},bootstrap);
+  await page.addInitScript(()=>{
+    const platform=new URLSearchParams(location.search).get('os')||'Windows';
+    Object.defineProperty(navigator,'userAgentData',{value:platform==='MacIntel'?undefined:{platform}});
+    Object.defineProperty(navigator,'platform',{value:platform==='MacIntel'?platform:'Linux x86_64'});
+  });
   await page.route('http://flow.test/**',async route=>{
     const path=new URL(route.request().url()).pathname;
     if(path==='/api/audit')return route.fulfill({json:entries});
@@ -29,10 +34,14 @@ try{
   await page.addStyleTag({path:'dist/team.css'});
   await page.evaluate(()=>flowTeam.init());
   await page.waitForFunction(()=>!document.querySelector('#team-undo').disabled);
+  assert.equal(await page.locator('[data-action=print] kbd').textContent(),'Strg+P');
+  assert.equal(await page.locator('[data-action=print]').getAttribute('aria-keyshortcuts'),'Control+P');
+  assert.equal(await page.locator('#team-undo').getAttribute('data-tooltip'),'Rückgängig (Strg+Z)');
+  assert.equal(await page.locator('#team-redo').getAttribute('data-tooltip'),'Wiederherstellen (Strg+Y / Strg+Umschalt+Z)');
   assert(await page.locator('#team-redo').isDisabled());
   await page.keyboard.press('Control+z');
   await page.waitForFunction(()=>!document.querySelector('#team-redo').disabled);
-  await page.locator('#team-redo').click();
+  await page.keyboard.press('Control+y');
   await page.waitForFunction(()=>!document.querySelector('#team-undo').disabled);
   assert.deepEqual(calls,['0','operation-1']);
   await page.evaluate(()=>{const input=document.createElement('input');input.id='test-input';document.body.append(input);input.focus();});
@@ -70,6 +79,19 @@ try{
   for(const width of [1920,1366,1000,800]){
     await page.setViewportSize({width,height:900});
     assert(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth),`Layout at ${width}px`);
+  }
+  for(const [os,print,modifier,redo] of [['Linux','Strg+P','Control','Strg+Umschalt+Z / Strg+Y'],['MacIntel','⌘P','Meta','⇧⌘Z']]){
+    await page.goto('http://flow.test/?os='+os);
+    await page.evaluate(()=>flowTeam.init());
+    await page.waitForFunction(()=>!document.querySelector('#team-undo').disabled);
+    assert.equal(await page.locator('[data-action=print] kbd').textContent(),print);
+    assert.equal(await page.locator('#team-redo').getAttribute('data-tooltip'),'Wiederherstellen ('+redo+')');
+    const before=calls.length;
+    await page.keyboard.press(modifier+'+z');
+    await page.waitForFunction(()=>!document.querySelector('#team-redo').disabled);
+    await page.keyboard.press(modifier+'+Shift+z');
+    await page.waitForFunction(()=>!document.querySelector('#team-undo').disabled);
+    assert.equal(calls.length,before+2);
   }
   assert.deepEqual(errors,[]);
   console.log('PASS: undo/redo, ten history entries, fixed history header, stable settings bounds and nested editor focus on desktop and mobile.');

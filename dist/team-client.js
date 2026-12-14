@@ -429,14 +429,19 @@
     dialog.addEventListener('close',()=>{
       if(!dialog.open&&dialog.classList.contains('team-dialog'))document.querySelector('#modal-content').replaceChildren();
     });
-    document.querySelector('#people-filter-button').insertAdjacentHTML('beforebegin',`<button type="button" id="team-undo" class="icon-button" aria-label="Rückgängig" data-tooltip="Rückgängig (Strg+Z)" disabled>${icon('undo')}</button><button type="button" id="team-redo" class="icon-button" aria-label="Wiederherstellen" data-tooltip="Wiederherstellen (Strg+Umschalt+Z / Strg+Y)" disabled>${icon('redo')}</button>`);
+    for(const [action,label] of [['undo','Rückgängig'],['redo','Wiederherstellen']]){
+      const shortcut=planShortcuts[action];
+      document.querySelector('#people-filter-button').insertAdjacentHTML('beforebegin',`<button type="button" id="team-${action}" class="icon-button" aria-label="${label}" aria-keyshortcuts="${shortcut.aria}" data-tooltip="${label} (${shortcut.label})" disabled>${icon(action)}</button>`);
+    }
     document.querySelector('#team-undo').onclick=()=>historyAction();
     document.querySelector('#team-redo').onclick=()=>historyAction(true);
     document.addEventListener('keydown',event=>{
-      if(event.defaultPrevented||event.isComposing||event.altKey||!(event.ctrlKey||event.metaKey)||event.target.closest('input,textarea,select,[contenteditable]:not([contenteditable="false"])')||document.querySelector('dialog[open]'))return;
-      const key=event.key.toLowerCase();if(key!=='z'&&key!=='y')return;
+      if(event.defaultPrevented||event.isComposing)return;
+      const redo=planShortcuts.redo.matches(event);
+      if(!redo&&!planShortcuts.undo.matches(event))return;
+      if(event.target.closest('input,textarea,select,[contenteditable]:not([contenteditable="false"])')||document.querySelector('dialog[open]'))return;
       event.preventDefault();event.stopImmediatePropagation();
-      if(!event.repeat&&!saving&&!scheduled&&!offline&&!historyLoading)historyAction(key==='y'||event.shiftKey);
+      if(!event.repeat&&!saving&&!scheduled&&!offline&&!historyLoading)historyAction(redo);
     },true);
     void refreshHistory();
     document.querySelector('#settings-button').insertAdjacentHTML('afterend',`<div id="team-user-wrap" class="menu-wrap"><button id="team-user-toggle" class="icon-button" aria-label="Benutzer und Team" aria-haspopup="menu" aria-expanded="false" aria-controls="team-user-menu">${icon('user')}</button><div id="team-user-menu" class="dropdown team-user-menu" role="menu" hidden><div class="menu-label">${escape(state.member.name)}<small>${escape(state.organization)} · ${admin()?'Admin':'Mitarbeitend'}</small></div><button id="team-account" role="menuitem">${icon('user')}Mein Konto</button><button id="team-management" role="menuitem" ${admin()?'':'hidden'}>${icon('users')}Team & Zugänge</button><button id="team-outbox-menu" role="menuitem" ${admin()&&state.localMail?'':'hidden'}>${icon('info')}Lokaler Postausgang</button><div class="menu-divider"></div><button id="team-history" role="menuitem">${icon('clock')}Änderungsverlauf</button><button id="team-signout" role="menuitem">Abmelden</button></div></div>`);
