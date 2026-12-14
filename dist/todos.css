@@ -172,20 +172,6 @@
 #td-none {
   width: 24px;
 }
-#td-due {
-  width: 112px;
-  height: 28px;
-  font-size: 11px;
-  padding: 2px 4px;
-}
-/* Keep the native picker anchored at the calendar button. */
-#td-deadline:not([hidden]) + #td-due {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  opacity: 0;
-  pointer-events: none;
-}
 @media (max-width: 365px) {
   #td-date.chosen #td-deadline svg {
     display: none;

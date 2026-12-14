@@ -54,7 +54,7 @@
       'Team</button></div><div id="td-person" hidden></div><form id="td-quick"><div class="td-input"><input aria-label="Neues To-do" id="td-title" placeholder="To-do hinzufügen …" maxlength="100" required autocomplete="off">' +
       '<div id="td-date">' +
       openBtn('td-deadline', 'Frist hinzufügen', cal + '<span></span>') +
-      '<input type="date" id="td-due" aria-label="Fällig bis" tabindex="-1" max="9999-12-31">' +
+      '<input type="hidden" id="td-due">' +
       openBtn('td-none', 'Frist entfernen', icon('close')) +
       '</div><button id="td-add" aria-label="Hinzufügen">' +
       icon('plus') +
@@ -538,24 +538,12 @@
   }
   new ResizeObserver(updateTitleHint).observe(title);
   setDue('');
-  deadline.onclick = () => {
-    try {
-      due.showPicker();
-    } catch {
-      // Older browsers can still edit the date in the same row.
-      deadline.hidden = true;
-      due.tabIndex = 0;
-      due.focus();
-      due.click();
-    }
-  };
-  due.onblur = () => {
-    deadline.hidden = false;
-    due.tabIndex = -1;
-  };
+  deadline.setAttribute('aria-haspopup', 'dialog');
+  deadline.setAttribute('aria-expanded', 'false');
+  deadline.onclick = () => flowDatePicker.open(due, deadline);
   due.onchange = () => {
     setDue(due.value);
-    if (!deadline.hidden) title.focus();
+    title.focus();
   };
   $('#td-none').onclick = () => {
     setDue('');
