@@ -9,6 +9,7 @@ import {id,date,parse,fail,FlowError,entitySchemas,mondayKey,equal} from './mode
 import {permissionsSchema,defaultPermissions,visiblePlan,canViewDate,canViewPerson} from './policy.mjs';
 import {transaction,workspace,loadPlan,getPeriods,getMember,audit,auditLimit,bump,writeChanges} from './database.mjs';
 import {passwordHash,provisionUser} from './auth.mjs';
+import {readTodos,changeTodo,detachTodos} from './todos.mjs';
 import {applyCommands,undoCommand,deletePerson} from './planning.mjs';
 import packageInfo from '../package.json' with {type:'json'};
 
@@ -81,6 +82,8 @@ export function createApp({pool,auth,mail,config}){
     });res.status(201).json({message:'Dein Konto ist angelegt. Du kannst dich jetzt anmelden.'});
   }));
   app.use('/api',signedIn);
+  app.get('/api/todos',route(async(req,res)=>res.json(await transaction(pool,db=>readTodos(db,req.userId),{readOnly:true}))));
+  app.post('/api/todos',route(async(req,res)=>res.json(await transaction(pool,db=>changeTodo(db,req.userId,req.body)))));
   app.get('/api/bootstrap',route(async(req,res)=>res.json(await transaction(pool,db=>snapshot(db,req.userId),{readOnly:true}))));
   app.post('/api/plan/commands',route(async(req,res)=>{
     const result=await transaction(pool,async db=>{const command=await applyCommands(db,req.userId,req.body);return {...await snapshot(db,req.userId),...command};});res.json(result);
@@ -105,6 +108,7 @@ export function createApp({pool,auth,mail,config}){
       const actor=await getMember(db,req.userId);if(actor.role!=='admin')fail(403,'Adminrechte erforderlich.');await checkMembership(db,input);
       const old=(await db.query('SELECT * FROM flow_members WHERE user_id=$1',[target])).rows[0];if(!old)fail(404,'Dieses Konto existiert nicht.');
       if(old.role==='admin'&&old.active&&(!input.active||input.role!=='admin')&&(await db.query("SELECT 1 FROM flow_members WHERE role='admin' AND active=true AND user_id<>$1",[target])).rowCount===0)fail(409,'Mindestens ein aktiver Admin muss erhalten bleiben.');
+      if(!input.active)await detachTodos(db,target);
       await db.query('UPDATE flow_members SET person_id=$1,role=$2,active=$3,permissions=$4 WHERE user_id=$5',[input.personId,input.role,input.active,JSON.stringify(input.permissions),target]);
       if(!input.active){await db.query('DELETE FROM session WHERE "userId"=$1',[target]);await db.query('UPDATE flow_invitations SET revoked_at=now() WHERE invited_by=$1 AND accepted_at IS NULL AND revoked_at IS NULL',[target]);}
       await audit(db,actor,'member.update',{detail:{userId:target,before:{personId:old.person_id,role:old.role,active:old.active,permissions:old.permissions},after:input}});await bump(db);
@@ -129,6 +133,7 @@ export function createApp({pool,auth,mail,config}){
       await db.query('DELETE FROM session WHERE "userId"=$1',[target]);
       await db.query('DELETE FROM account WHERE "userId"=$1',[target]);
       await db.query('DELETE FROM "twoFactor" WHERE "userId"=$1',[target]);
+      await detachTodos(db,target,true);
       await db.query('DELETE FROM "user" WHERE id=$1',[target]);
       const revision=await bump(db);await audit(db,actor,'member.delete',{revision,detail:{userId:target,name:old.name,personId:old.person_id}});
     });res.json({message:'Konto gelöscht. Mitarbeitendenprofil und Planung bleiben erhalten.'});

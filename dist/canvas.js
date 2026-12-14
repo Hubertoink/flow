@@ -181,7 +181,7 @@ function syncToastLayer(){
 }
 new MutationObserver(records=>{let changed=false;for(const {target,type} of records){if(type!=='attributes'||target.tagName!=='DIALOG')continue;changed=true;const index=toastDialogs.indexOf(target);if(index!==-1)toastDialogs.splice(index,1);if(target.open)toastDialogs.push(target);}if(changed||!toastElement.isConnected)syncToastLayer();}).observe(document.body,{subtree:true,childList:true,attributes:true,attributeFilter:['open']});
 function hideToast(){const el=toastElement;if(!window.document)return;el.hidePopover?.();el.hidden=true;}
-function toast(message,undo){clearTimeout(toastTimer);const el=toastElement;el.innerHTML=`<span>${esc(message)}</span>${undo?'<button>Rückgängig</button>':''}`;el.hidden=false;syncToastLayer();if(undo){if(window.flowTeam)window.flowTeam.attachUndo(el.querySelector('button'));else el.querySelector('button').onclick=()=>{hideToast();undo();};}toastTimer=setTimeout(hideToast,6000);}
+function toast(message,undo,planUndo=true){clearTimeout(toastTimer);const el=toastElement;el.innerHTML=`<span>${esc(message)}</span>${undo?'<button>Rückgängig</button>':''}`;el.hidden=false;syncToastLayer();if(undo){if(planUndo&&window.flowTeam)window.flowTeam.attachUndo(el.querySelector('button'));else el.querySelector('button').onclick=()=>{hideToast();undo();};}toastTimer=setTimeout(hideToast,6000);}
 function isoWeek(d){const v=new Date(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate()));v.setUTCDate(v.getUTCDate()+3);return Math.ceil(((v-Date.UTC(v.getUTCFullYear(),0,1))/86400000+1)/7);}
 function refresh(){updatePeopleFilter();renderDock();renderTimeline();window.renderProjects?.();}
 function renderDock(){
@@ -193,7 +193,7 @@ function renderDock(){
     el.ondragend=clearDrop;
     el.onclick=()=>{copyPicked=false;picked=picked===el.dataset.person?null:el.dataset.person;refresh();};
   });
-  updateDockHours(dockDate(),false);renderCopyTray();
+  updateDockHours(dockDate(),false);renderCopyTray();window.drawTodoCounts?.();
 }
 function copyShift(id){const s=getShift(id);if(!s)return;copiedShift=structuredClone(s);copiedTask=null;copiedDay=null;copiedWeek=null;copyPicked=false;picked=null;closePanel();renderCopyTray();$('#copy-badge')?.focus();}
 function copyTask(id,taskId){const t=getShift(id)?.segments.find(t=>t.id===taskId);if(!t)return;copiedTask=structuredClone(t);copiedShift=null;copiedDay=null;copiedWeek=null;copyPicked=false;picked=null;closePanel();renderCopyTray();$('#copy-badge')?.focus();}
@@ -498,7 +498,7 @@ function renderTimeline(){
       e.stopPropagation();if(suppressClick)return;expandDay(cell.dataset.date);cell.parentElement.querySelector('.day-head').focus({preventScroll:true});
     });
   });
-  updateFocus();applyZoom();renderWeekInfo();
+  window.drawTodoBoard?.();updateFocus();applyZoom();renderWeekInfo();
   grid.querySelectorAll('.day-column').forEach(column=>{column.ondragleave=e=>{if(column.contains(e.relatedTarget))return;removePreview(column.querySelector('.day-cell'));if(hoverDay===column.dataset.date){clearTimeout(expandTimer);hoverDay=null;}};});
   grid.querySelectorAll('.day-head').forEach(b=>{b.onclick=()=>expandDay(focusDate===b.dataset.date?null:b.dataset.date);b.ondragenter=b.ondragover=e=>{if(drag){e.preventDefault();const blocked=dropBlocked(b.dataset.date);e.dataTransfer.dropEffect=blocked||drag.kind==='task-copy'?'none':'copy';const cell=b.parentElement.querySelector('.day-cell');if(blocked)previewDrop(cell,e);else {document.querySelectorAll('.day-cell').forEach(removePreview);queueExpand(b.dataset.date);}}};b.ondrop=e=>{e.preventDefault();if(drag?.kind==='day-copy')placeDayCopy(b.dataset.date);else if(drag?.kind==='person')createShift(drag.id,b.dataset.date,8,32);else if(drag?.kind==='copy')placeCopy(b.dataset.date);else if(drag?.kind==='task-copy')placeTaskCopy(null);clearDrop();};});
   grid.querySelectorAll('.day-cell').forEach(cell=>{
@@ -837,7 +837,13 @@ const dialogNavigation=(()=>{
     sync();
   }
   sync();
-  return {show,enter,back};
+  // Anchored panels stay non-modal so dragging to the planner still works.
+  function watch(panel,onBack){
+    const dialog={get open(){return !panel.hidden;}};
+    prune();steps.push({dialog,onBack});sync();
+    return ()=>{prune();sync();};
+  }
+  return {show,enter,back,watch};
 })();
 function openModal(html,onClose=()=>$('#modal').close()){
   closePanel();

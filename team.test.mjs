@@ -54,6 +54,43 @@ try{
   await marcClient.call('/api/invitations/inspect',{token});await marcClient.call('/api/invitations/accept',{token,password},'POST',201);await marcClient.call('/api/invitations/accept',{token,password},'POST',410);
   await marcClient.call('/api/auth/sign-in/email',{email:'marc@example.org',password});let marcSnapshot=await marcClient.call('/api/bootstrap');
   await marcClient.call('/api/team',undefined,'GET',403);
+  {
+  // Private to-dos, including scheduled blocks on claimed work, are owner-only even for admins.
+  const todos='/api/todos',marcId=marcSnapshot.member.userId,adminId=(await admin.call(todos)).userId;
+  const taskCommand=(c,action,t,extra={},expected=200)=>c.call(todos,{
+    as:c===admin?adminId:marcId,action,...(t?{id:t.id,version:t.version}:{}),...extra
+  },'POST',expected);
+  await client().call(todos,undefined,'GET',401);
+  const own=(await taskCommand(marcClient,'create',null,{name:'Privat',shared:false,due:day})).items[0];
+  assert.deepEqual((await admin.call(todos)).items,[]);
+  await taskCommand(admin,'claim',own,{},404);
+  await taskCommand(admin,'edit',own,{name:'Nein',due:''},404);
+  const shared=(await taskCommand(admin,'create',null,{name:'Konzeption',shared:true,due:dayAt(4)})).items[0];
+  await taskCommand(marcClient,'claim',shared,{as:adminId},403);
+  const race=await Promise.all([admin,marcClient].map(c=>taskCommand(c,'claim',shared,{},[200,409])));
+  assert.deepEqual(race.map(r=>r.testStatus).sort(),[200,409]);
+  if(race[0].testStatus===200){
+    const free=await taskCommand(admin,'release',race[0].items[0]);
+    await taskCommand(marcClient,'claim',free.items[0]);
+  }
+  const claimed=(await marcClient.call(todos)).items[0];
+  const blocks=[{id:randomUUID(),date:dayAt(0),start:600,len:60},{id:randomUUID(),date:dayAt(2),start:null,len:30}];
+  await taskCommand(admin,'plan',claimed,{blocks},403);
+  await taskCommand(admin,'delete',claimed,{},403);
+  await taskCommand(marcClient,'plan',claimed,{blocks:[...blocks,...blocks]},400);
+  const scheduled=(await taskCommand(marcClient,'plan',claimed,{blocks})).items[0];
+  assert.deepEqual(scheduled.blocks,blocks);assert.equal(scheduled.done,false);
+  const visible=(await admin.call(todos)).items[0];
+  assert.equal(visible.owner,marc.id);assert.equal(visible.mine,false);assert.deepEqual(visible.blocks,[]);
+  await taskCommand(marcClient,'finish',claimed,{done:true},409);
+  const finished=(await taskCommand(marcClient,'finish',scheduled,{done:true})).items[0];
+  assert.equal((await admin.call(todos)).items[0].done,true);
+  const reopened=(await taskCommand(marcClient,'finish',finished,{done:false})).items[0];
+  const unclaimed=(await taskCommand(marcClient,'release',reopened)).items[0];
+  assert.equal(unclaimed.owner,null);assert.deepEqual(unclaimed.blocks,[]);
+  await taskCommand(admin,'delete',unclaimed);
+  assert.equal((await marcClient.call('/api/bootstrap')).revision,marcSnapshot.revision);
+  }
   const revoked=await admin.call('/api/invitations',{email:'lee@example.org',name:'Lee',personId:lee.id,role:'member',permissions:defaultPermissions()},'POST',201);await admin.call('/api/invitations/'+revoked.id,{},'DELETE');await marcClient.call('/api/invitations/inspect',{token:new URL(revoked.url).hash.slice('#invite='.length)},'POST',410);
   const marcShift=shift('marc-shift',marc.id),bufdiShift=shift('bufdi-shift',bufdi.id);
   await update(marcClient,[change('shifts',null,marcShift)]);await update(marcClient,[change('shifts',null,bufdiShift)],403);
@@ -140,6 +177,9 @@ try{
   const disposableInvite=await admin.call('/api/invitations',{email:'delete@example.org',name:'Zu löschen',personId:disposable.id,role:'admin',permissions:defaultPermissions()},'POST',201);
   const deleting=client();await deleting.call('/api/invitations/accept',{token:new URL(disposableInvite.url).hash.slice(8),password},'POST',201);
   await deleting.call('/api/auth/sign-in/email',{email:'delete@example.org',password});const deleteMember=(await deleting.call('/api/bootstrap')).member;
+  await deleting.call('/api/todos',{action:'create',as:deleteMember.userId,name:'Konto privat',due:'',shared:false});
+  const orphan=(await deleting.call('/api/todos',{action:'create',as:deleteMember.userId,name:'Offen nach Löschung',due:'',shared:true})).items[0];
+  await deleting.call('/api/todos',{action:'claim',as:deleteMember.userId,id:orphan.id,version:orphan.version});
   await deleting.call('/api/team/'+deleteMember.userId,{},'DELETE',409);
   const delegated={...rights,delegates:[...rights.delegates,{personId:disposable.id,create:true,update:true,delete:true,tasks:true,until:''}]};
   await admin.call('/api/team/'+marcSnapshot.member.userId,{personId:marc.id,role:'member',active:true,permissions:delegated},'PATCH');
@@ -175,6 +215,8 @@ try{
   const pendingInvitation=await admin.call('/api/invitations',{email:'pending-profile@example.org',name:'Offenes Profil',personId:pendingPerson.id,role:'member',permissions:defaultPermissions()},'POST',201);
   snapshot=await admin.call('/api/bootstrap');await admin.call('/api/people/'+pendingPerson.id,{expectedRevision:snapshot.revision},'DELETE');
   await client().call('/api/invitations/accept',{token:new URL(pendingInvitation.url).hash.slice(8),password},'POST',410);
+  assert.equal((await admin.call('/api/todos')).items.find(t=>t.id===orphan.id).owner,null);
+  assert.equal((await pool.query("SELECT 1 FROM flow_todos WHERE title='Konto privat'")).rowCount,0);
   const recentAudit=await admin.call('/api/audit');
   const storedAudit=await pool.query('SELECT id FROM flow_audit ORDER BY created_at DESC,id DESC');
   assert.equal(storedAudit.rowCount,10);

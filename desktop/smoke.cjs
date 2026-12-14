@@ -51,12 +51,22 @@ const {app,BrowserWindow,session}=require('electron');
     await navigate('#start-local');
     const printHint=await run("document.querySelector('[data-action=print] kbd').textContent");
     if(printHint!==(process.platform==='darwin'?'⌘P':'Strg+P'))throw new Error('Incorrect print shortcut: '+printHint);
+    await run(`(async()=>{
+      document.querySelector('#td-trigger').click();
+      if(document.querySelector('#td-tabs').offsetWidth)throw new Error('Offline team switch');
+      document.querySelector('#td-title').value='Offline-Aufgabe';
+      document.querySelector('#td-quick').requestSubmit();
+      await new Promise(resolve=>setTimeout(resolve,30));
+      if(!document.querySelector('.td-row')||JSON.stringify(planTransfer()).includes('Offline-Aufgabe'))throw new Error('Local to-do missing or exported');
+      document.querySelector('#td-close').click();
+    })()`);
     await navigate('#desktop-team');
     if(await run("document.querySelector('#team-host').textContent")!==origin)throw new Error('Team address was not remembered');
     await run("document.querySelector('#edit-team').click(); document.querySelector('#forget-team').click()");
     if(await run("localStorage.getItem('flow-team-origin')"))throw new Error('Team address was not removed');
     await navigate('#start-local');
-    console.log('PASS: start selection, custom team address, isolated login, persistence, removal and local plan.');
+    if(!(await run("document.querySelector('#td-list').textContent.includes('Offline-Aufgabe')")))throw new Error('To-do not persisted across local sessions');
+    console.log('PASS: offline to-dos, start selection, custom team address, isolated login, persistence, removal and local plan.');
     // Navigating while hidden can suspend animation frames in the new renderer.
     window.webContents.setBackgroundThrottling(true);
     window.webContents.setBackgroundThrottling(false);

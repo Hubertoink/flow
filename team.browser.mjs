@@ -28,6 +28,23 @@ export async function runBrowserTests({url,email,password}){
     await page.emulateMedia({reducedMotion:'no-preference'});
     assert.equal(await page.locator('#team-version').textContent(),await page.evaluate(()=>'v'+flowTeam.bootstrap.version));
     assert.equal(await page.locator('#team-status svg').count(),1);
+    await page.click('#td-trigger');
+    await page.click('[data-tab="team"]');
+    await page.fill('#td-title','Bus organisieren');await page.press('#td-title','Enter');
+    const todo=page.locator('.td-row').filter({hasText:'Bus organisieren'});
+    await todo.locator('.td-name').dragTo(page.locator('.token.td-self'));
+    await todo.locator('.td-owner').waitFor();
+    await page.click('[data-tab="mine"]');
+    await todo.locator('.td-origin').waitFor();
+    await todo.locator('.td-name').dragTo(page.locator('.day-cell').first(),{targetPosition:{x:40,y:20}});
+    await page.locator('.td-pin').filter({hasText:'Bus organisieren'}).waitFor();
+    await page.reload();await page.locator('#team-user-toggle').waitFor();
+    await page.locator('.td-pin').filter({hasText:'Bus organisieren'}).waitFor();
+    await page.click('#td-trigger');await todo.locator('.td-name').click();
+    page.once('dialog',dialog=>dialog.accept());await page.click('#td-release');
+    await todo.waitFor({state:'hidden'});await page.click('[data-tab="team"]');await todo.locator('.td-name').click();
+    page.once('dialog',dialog=>dialog.accept());await page.click('#td-delete');await todo.waitFor({state:'hidden'});
+    await page.click('#td-close');
     const releaseVersion=await page.evaluate(()=>flowTeam.bootstrap.version);
     assert(assetRequests.length>=10);for(const asset of assetRequests)assert.equal(asset.searchParams.get('v'),releaseVersion,'Every stylesheet and script must bypass legacy cached URLs');
     for(const width of [1920,1366,1000,800]){

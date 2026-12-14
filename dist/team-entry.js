@@ -39,7 +39,7 @@
     document.body.classList.remove('entry-page');
     document.body.innerHTML=shell.body.innerHTML;document.title=bootstrap.organization+' · Flow!';window.flowTeam={initialPlan:{...bootstrap.plan,settings:{...bootstrap.plan.settings,...bootstrap.preferences}},bootstrap};
     const version=releaseVersion||bootstrap.version;
-    for(const src of ['team-client.js','icons.js','app.js','canvas.js','projects.js','vendor/exceljs.min.js','vendor/html-to-image.js','exports.js'])await script(`${src}?v=${encodeURIComponent(version)}`);
+    for(const src of ['team-client.js','icons.js','app.js','canvas.js','projects.js','todos.js','vendor/exceljs.min.js','vendor/html-to-image.js','exports.js'])await script(`${src}?v=${encodeURIComponent(version)}`);
     window.flowTeam.init();
   }
   (async()=>{try{const params=new URLSearchParams(location.search),fragment=new URLSearchParams(location.hash.slice(1)),token=fragment.get('invite');if(token)return await invitation(token);if(params.get('token'))return reset(params.get('token'));const status=await request('/api/status');if(!status.ready)return setup();try{await launch();}catch(error){if(document.querySelector('#team-entry'))login();else throw error;}}catch(error){card('Flow! ist gerade nicht erreichbar',`<p>${escape(error.message)}</p><button id="retry-entry" class="primary-button">Erneut versuchen</button>`);document.querySelector('#retry-entry').onclick=()=>location.assign('/');}})();

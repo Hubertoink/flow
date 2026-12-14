@@ -37,6 +37,15 @@ export async function migrate(pool){
   CREATE TABLE IF NOT EXISTS flow_preferences (
     user_id text PRIMARY KEY REFERENCES "user"(id) ON DELETE CASCADE, payload jsonb NOT NULL DEFAULT '{}'
   );
+  CREATE TABLE IF NOT EXISTS flow_todos (
+    id uuid PRIMARY KEY, title text NOT NULL, due date, shared boolean NOT NULL,
+    author_id text REFERENCES "user"(id) ON DELETE SET NULL,
+    owner_id text REFERENCES "user"(id) ON DELETE SET NULL,
+    done boolean NOT NULL DEFAULT false, blocks jsonb NOT NULL DEFAULT '[]',
+    version integer NOT NULL DEFAULT 1, created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+    CHECK (shared OR (owner_id IS NOT NULL AND author_id IS NOT NULL AND owner_id=author_id))
+  );
+  CREATE INDEX IF NOT EXISTS flow_todos_owner ON flow_todos(owner_id);
   CREATE TABLE IF NOT EXISTS flow_audit (
     id text PRIMARY KEY, actor_id text REFERENCES "user"(id), actor_name text NOT NULL, action text NOT NULL,
     revision bigint, changes jsonb NOT NULL DEFAULT '[]', detail jsonb NOT NULL DEFAULT '{}',

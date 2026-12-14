@@ -22,6 +22,7 @@
     try{const response=await fetch(url,{method,credentials:'same-origin',headers:body?{'Content-Type':'application/json'}:{},body:body?JSON.stringify(body):undefined,signal:controller.signal});const result=await response.json();if(!response.ok){const error=new Error(result.message||'Die Anfrage ist fehlgeschlagen.');error.status=response.status;throw error;}return result;}
     catch(error){if(!error.status)error.message='Der Server ist nicht erreichbar. Änderungen wurden nicht bestätigt.';throw error;}finally{clearTimeout(timeout);}
   }
+  team.todos=command=>request('/api/todos',command);
   function banner(message,{changed=false}={}){const element=document.querySelector('#team-error-banner'),notice=document.querySelector('#team-plan-update');if(notice)notice.hidden=!changed;if(!element)return;element.hidden=!message||changed;element.querySelector('span').textContent=changed?'':message||'';}
   function status(message){
     for(const [id,flag] of [['team-undo','canUndo'],['team-redo','canRedo']]){const button=document.getElementById(id);if(button)button.disabled=saving||scheduled||offline||historyLoading||!historyEntries.some(e=>e[flag]);}
@@ -416,6 +417,7 @@
     if(saving||scheduled||pollBusy)return;pollBusy=true;
     try{
       const next=await request('/api/bootstrap');offline=false;document.body.classList.remove('team-offline');
+      if(next.member.userId!==state.member.userId){location.reload();return;}
       const rightsChanged=!same(next.member,state.member);
       if(force||rightsChanged){apply(next);banner('');}
       else if(next.revision!==state.revision){

@@ -3,6 +3,13 @@
 Lokale Wochen- und Einsatzplanung mit verschiebbaren Personenschichten,
 kopierbaren Teilschichten und Ist-/Sollstunden.
 
+Über **To-dos** unten im Plan erfasst du persönliche Aufgaben mit Enter und
+auf Wunsch mit Frist. Ziehe dasselbe To-do auf mehrere Tage oder in eine
+Schicht, um einzelne Zeitblöcke anzulegen. Verschiebe bestehende Einträge
+direkt im Wochenplan. Erst der Haken schließt das To-do ab. Lokal bleiben
+To-dos separat auf diesem Gerät und sind in Planexporten nicht enthalten.
+Im Teamfenster gibt es zusätzlich eine [gemeinsame Liste](docs/TEAM.md#to-dos).
+
 Die zusätzliche **Teamversion** bietet zentrale PostgreSQL-Speicherung, geschützte
 Admin-Ersteinrichtung, Einladung und Anmeldung, personenbezogene Planungsrechte,
 Schicht- und Wochensperren sowie Zwei-Faktor-Anmeldung. Benutzerfunktionen liegen

@@ -8,6 +8,35 @@ Als Admin öffnest du im Teamfenster oder im Browser das **Benutzersymbol → Te
 
 Ein **unabhängiges Team** benötigt eine eigene Installation. Lege dafür bei Mittwald einen separaten Stack mit eigener Datenbank, eigenen Volumes für Daten und Sicherungen, eigenen Geheimnissen und eigener HTTPS-Adresse an. Setze `FLOW_URL` auf diese Adresse. Beim ersten Aufruf im Browser richtet die verantwortliche Person mit dem neuen `FLOW_SETUP_TOKEN` das Team und das erste Admin-Konto ein. Die bestehende Einrichtung bleibt unverändert. Danach lässt sich die neue Adresse in der Desktop-App unter **Online im Team** eintragen und speichern.
 
+## To-dos
+
+Über **To-dos** unten im Plan öffnest du **Meine** oder **Team**. Unter
+**Meine** sind neue Einträge privat. Der Bereich enthält außerdem die von
+dir übernommenen Team-To-dos mit einer entsprechenden Markierung. Die Zahl
+unten zeigt deine offenen To-dos. Für die Schnelleingabe genügen Titel und Enter.
+Die Frist ist optional und gilt für alle Zeitblöcke zusammen.
+
+Unter **Team** legst du ein gemeinsames To-do an. Ziehe ein freies To-do auf
+deinen Namen oben oder klicke **Übernehmen**. Das funktioniert per Klick auch
+ohne verknüpftes Planungsprofil. Bei gleichzeitiger Übernahme erhält die erste
+erfolgreiche Anfrage den Zuschlag. Der Zähler neben einer Person öffnet deren
+offene Team-To-dos. Das Team sieht Titel, Frist, Zuständigkeit und Erledigung.
+Die persönlichen Zeitblöcke sieht nur die zuständige Person. Änderungen werden
+in geöffneten Plänen etwa alle fünf Sekunden abgeglichen. Der Detaildialog
+behält während der Bearbeitung seinen Stand und meldet Speicherkonflikte.
+
+Ziehe ein eigenes To-do auf eine freie Tagesfläche für einen Eintrag ohne
+Uhrzeit oder auf deine Schicht für einen Zeitblock. Über die Details kannst du
+auch ohne Ziehen weitere Blöcke planen und Zeiten ändern. Die Blöcke ändern
+keine Dienstzeiten und zählen nicht als zusätzliche Arbeitsstunden. Über
+**Ans Team zurückgeben** gibst du die Aufgabe wieder frei. Eigene Planeinträge
+dazu werden nach Bestätigung entfernt. Bei Kontodeaktivierung werden offene
+Team-To-dos ebenfalls freigegeben.
+
+To-dos werden separat in PostgreSQL gespeichert. Sie sind in Datenbanksicherungen
+enthalten und von Dienstplanexporten, Planimporten und dem Teamverlauf getrennt.
+Bei Kontolöschung werden private To-dos dieses Kontos gelöscht.
+
 ## Lokal starten
 
 Voraussetzungen: Node.js 22 oder neuer, npm, laufendes Docker Desktop mit Linux-Containern. Der lokale Modus startet eine eigene PostgreSQL-Datenbank; bestehende lokale Electron- oder Browserpläne werden nicht automatisch übertragen.
