@@ -777,13 +777,85 @@ function endGesture(cancel=false,event){
 document.addEventListener('pointerup',e=>endGesture(false,e));
 document.addEventListener('pointercancel',e=>endGesture(true,e));
 function modalTop(title,id='modal'){return `<div class="modal-top"><h2 id="${id}-title">${title}</h2><button type="button" class="icon-button" id="${id}-close" aria-label="Schließen">${icon('close')}</button></div>`;}
-function openModal(html,onClose=()=>$('#modal').close()){closePanel();$('#modal').classList.remove('settings-dialog');$('#modal-content').innerHTML=html;if(!$('#modal').open)$('#modal').showModal();$('#modal-close').onclick=onClose;$('#modal').oncancel=event=>{event.preventDefault();onClose();};$('#modal').scrollTop=0;}
+// History only holds a depth. Drafts and callbacks stay in this document and
+// are discarded on close, including when a session or permissions change.
+const dialogNavigation=(()=>{
+  const steps=[];
+  let navigating=false;
+  function sync(){
+    if(navigating)return;
+    let depth=history.state?.flowDialogDepth||0;
+    if(depth>steps.length){
+      navigating=true;
+      history.go(steps.length-depth);
+      return;
+    }
+    while(depth<steps.length)history.pushState({flowDialogDepth:++depth},'');
+  }
+  function prune(){
+    while(steps.length&&!steps.at(-1).dialog.open)steps.pop();
+  }
+  function show(dialog,onBack){
+    if(dialog.open)return;
+    prune();
+    dialog.showModal();
+    steps.push({dialog,onBack});
+    sync();
+  }
+  function back(){
+    steps.pop()?.onBack();
+    sync();
+  }
+  window.addEventListener('popstate',event=>{
+    if(!navigating){
+      const depth=event.state?.flowDialogDepth||0;
+      while(steps.length>depth)steps.pop().onBack();
+    }
+    navigating=false;
+    sync();
+  });
+  document.addEventListener('close',event=>{
+    if(event.target.tagName!=='DIALOG')return;
+    prune();
+    sync();
+  },true);
+  // Keep the actual controls, including edits and event handlers, when a
+  // confirmation or detail view replaces the contents of the same dialog.
+  function enter(dialog,content,onReturn){
+    const nodes=[...content.childNodes],focus=document.activeElement;
+    const {className,oncancel,scrollTop}=dialog;
+    const body=content.querySelector('.team-dialog-body'),offset=body?.scrollTop;
+    steps.push({dialog,onBack(){
+      dialog.className=className;
+      dialog.oncancel=oncancel;
+      content.replaceChildren(...nodes);
+      dialog.scrollTop=scrollTop;
+      if(body)body.scrollTop=offset;
+      if(focus?.isConnected)focus.focus({preventScroll:true});
+      onReturn?.();
+    }});
+    sync();
+  }
+  sync();
+  return {show,enter,back};
+})();
+function openModal(html,onClose=()=>$('#modal').close()){
+  closePanel();
+  const dialog=$('#modal');
+  dialog.classList.remove('settings-dialog','team-dialog','team-modal','team-audit-modal');
+  $('#modal-content').innerHTML=html;
+  $('#modal-close').onclick=onClose;
+  dialog.oncancel=event=>{event.preventDefault();onClose();};
+  dialogNavigation.show(dialog,()=>dialog.close());
+  dialog.scrollTop=0;
+  $('#modal-close').focus({preventScroll:true});
+}
 function openSettingsEditor(title,body,onClose){
   const dialog=$('#settings-editor'),content=dialog.querySelector('.settings-editor-content');
   content.innerHTML=modalTop(title,'settings-editor')+body;
   $('#settings-editor-close').onclick=onClose;
   dialog.oncancel=event=>{event.preventDefault();onClose();};
-  if(!dialog.open)dialog.showModal();
+  dialogNavigation.show(dialog,onClose);
   dialog.scrollTop=0;
   (content.querySelector('[name=name]')||$('#settings-editor-close')).focus({preventScroll:true});
 }
@@ -891,8 +963,9 @@ function openPerson(person){
 function download(content,type,name){const url=URL.createObjectURL(new Blob([content],{type})),a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
 function confirmDeletePerson(person,returnToSettings){
   const count=data.shifts.filter(s=>s.person===person.id).length;
-  openSettingsEditor('Mitarbeitende löschen',`<p><strong>${esc(person.name)}</strong> endgültig löschen?</p><p class="modal-note">Das Profil, alle ${count} Schichten in sämtlichen Wochen (auch fixierte) und seine Projektzuordnungen werden gelöscht. Gemeinsame Tagesaufgaben bleiben erhalten.</p>${window.flowTeam?'<p class="modal-note">Ein verbundenes Konto bleibt bestehen und wird vom Profil getrennt. Offene Einladungen für dieses Profil werden widerrufen.</p>':''}<p class="modal-note">Diese Aktion kann nicht rückgängig gemacht werden.</p><p id="person-delete-error" class="form-error" role="alert"></p><div class="form-actions"><button type="button" id="cancel-delete-person" class="secondary-button">Abbrechen</button><button type="button" id="confirm-delete-person" class="delete-button">Endgültig löschen</button></div>`,()=>openPerson(person));
-  $('#cancel-delete-person').onclick=()=>openPerson(person);
+  dialogNavigation.enter($('#settings-editor'),$('.settings-editor-content'));
+  openSettingsEditor('Mitarbeitende löschen',`<p><strong>${esc(person.name)}</strong> endgültig löschen?</p><p class="modal-note">Das Profil, alle ${count} Schichten in sämtlichen Wochen (auch fixierte) und seine Projektzuordnungen werden gelöscht. Gemeinsame Tagesaufgaben bleiben erhalten.</p>${window.flowTeam?'<p class="modal-note">Ein verbundenes Konto bleibt bestehen und wird vom Profil getrennt. Offene Einladungen für dieses Profil werden widerrufen.</p>':''}<p class="modal-note">Diese Aktion kann nicht rückgängig gemacht werden.</p><p id="person-delete-error" class="form-error" role="alert"></p><div class="form-actions"><button type="button" id="cancel-delete-person" class="secondary-button">Abbrechen</button><button type="button" id="confirm-delete-person" class="delete-button">Endgültig löschen</button></div>`,dialogNavigation.back);
+  $('#cancel-delete-person').onclick=dialogNavigation.back;
   $('#confirm-delete-person').onclick=async event=>{
     event.currentTarget.disabled=true;
     if(window.flowTeam){if(!await window.flowTeam.deletePerson(person.id)){if($('#confirm-delete-person'))$('#confirm-delete-person').disabled=false;return;}}
@@ -963,6 +1036,10 @@ document.addEventListener('focusin',event=>{if(!event.target.closest('#people-fi
 document.addEventListener('keydown',event=>{if(event.key==='Escape'&&!$('#people-filter').hidden){event.preventDefault();event.stopImmediatePropagation();closePeopleFilter(true);}},true);
 $('#prev').onclick=()=>changeWeek(-7);$('#next').onclick=()=>changeWeek(7);$('#today').onclick=()=>{week=monday(parseDate(todayKey()));changeWeek(0);};
 $('#settings-button').onclick=()=>openSettings();
+if(window.flowDesktop?.openTeam){
+  $('#settings-button').insertAdjacentHTML('beforebegin',`<button type="button" class="icon-button" id="desktop-team" aria-label="Startauswahl öffnen" data-tooltip="Startauswahl · Lokal oder online planen">${icon('users')}</button>`);
+  $('#desktop-team').onclick=()=>location.replace('start.html');
+}
 $('#week-number').onclick=copyWeek;
 // A week drop targets the entire canvas; intercept before day/shift handlers.
 const weekCopySurface=$('#grid-scroll');

@@ -1,0 +1,67 @@
+body.entry-page{
+  background:#050316 radial-gradient(ellipse at 85% 30%,#06446b,transparent 58%) fixed;
+  color:#f4f4ff;
+}
+body.entry-page.flux-still{background:#050316 url('assets/flux-still.jpg') center/cover fixed}
+.entry-page .team-entry{
+  position:relative;min-height:100dvh;display:grid;place-items:center;
+  padding:48px 18px;pointer-events:none;
+}
+.flux-canvas{position:fixed;inset:0;display:block;width:100%;height:100%;background:#050316;touch-action:pan-y pinch-zoom}
+.flux-toggle{
+  position:fixed;bottom:16px;right:18px;width:34px;height:34px;display:grid;place-items:center;
+  color:#e7ebff;background:#11132e99;border:1px solid #ffffff3b;border-radius:50%;
+}
+.flux-toggle::before{content:"";width:6px;height:11px;border-inline:2px solid currentColor}
+.flux-toggle.paused::before{width:0;height:0;margin-left:3px;border:6px solid transparent;border-left:9px solid currentColor;border-right:0}
+.flux-toggle:hover{background:#252947}
+.auth-card{
+  width:min(100%,440px);min-width:0;padding:34px 36px;pointer-events:auto;
+  border:1px solid #cfcfff36;border-radius:22px;background:#11132be8;
+  box-shadow:0 20px 72px #0005,inset 0 1px #ffffff08;backdrop-filter:blur(20px);
+}
+.auth-brand{display:flex;align-items:center;gap:10px;margin-bottom:26px}
+.auth-brand img{width:44px;height:44px;mix-blend-mode:screen}
+.auth-brand span{font-size:30px;letter-spacing:-1.3px;font-weight:700}
+.auth-brand b{color:#abd5c8}
+.auth-card h1{font-size:25px;line-height:1.25;letter-spacing:-.7px;margin:0 0 10px}
+.auth-card p{font-size:14px;line-height:1.55;margin:10px 0;color:#c3c6dd}
+.auth-card form{display:grid;gap:17px;margin:22px 0 0}
+.auth-card form label{min-width:0}
+.auth-card .field-label{font-size:13px;font-weight:550;color:#e3e3f6}
+.auth-card input:not([type=checkbox]){background:#090b20a8;border:1px solid #c2caff42;color:white;font-size:15px;width:100%;padding:12px;border-radius:10px}
+.auth-card input::placeholder{color:#9197b4}
+.auth-card .primary-button{background:#c9b8ff;color:#19152d;padding:13px;font-size:14px;border-radius:10px}
+.auth-card .subtle-button{margin-top:10px;font-size:13px;color:#cebeff}
+.auth-card .subtle-button:hover{text-decoration:underline}
+.auth-card .form-error{color:#ffb6bc;font-size:13px;margin:14px 0 0}
+.auth-card .form-error:empty{display:none}
+.auth-message{padding:12px;border-radius:8px;background:#8cbea722}
+@media(max-width:500px){
+  .auth-card{padding:26px 22px}
+  .auth-card input:not([type=checkbox]){font-size:16px}
+  .team-entry:has(.auth-card){padding-block:52px 64px}
+  .flux-toggle{bottom:12px;right:14px}
+}
+.desktop .entry-drag{position:fixed;inset:0 0 auto;height:40px;app-region:drag}
+.start-card{width:min(100%,470px)}
+.start-options{display:grid;gap:12px;margin-top:24px}
+.start-option{display:flex;align-items:stretch;min-width:0;background:#c9ccff0c;border:1px solid #ced5ff36;border-radius:14px}
+.start-option:hover,.start-option:focus-within{border-color:#b9a5eb;background:#b9a5eb1c}
+.start-option button{display:flex;align-items:center;gap:14px;padding:18px 16px;min-width:0;flex:1;text-align:left;border-radius:13px}
+.start-option svg{flex:none;color:#c7c9e6}
+.start-option button>svg:first-child{width:23px;height:23px;color:#c6b3ff}
+.start-option:first-child button>svg:first-child{color:#94dbd4}
+.start-option span{flex:1;min-width:0;font-size:16px;font-weight:600}
+.start-option small{display:block;color:#bbc1d9;font-size:13px;font-weight:400;margin-top:4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.start-option #edit-team{flex:none;align-self:center;padding:11px;margin-right:8px;border-radius:9px}
+.start-option #edit-team svg{width:16px;height:16px}
+.start-option #edit-team:hover{background:#ffffff1a}
+.start-card .remember{display:flex;align-items:center;gap:9px;font-size:13px}
+.start-card .remember input{margin:0;height:16px}
+.start-card .form-actions{margin-top:4px;align-items:center}
+.start-card .form-actions .secondary-button{color:#dadbf0;font-size:14px}
+.start-card .form-actions .primary-button{padding-inline:20px}
+.start-card #forget-team{justify-self:start;margin:0}
+.start-card #connection-status{font-size:13px;margin:14px 0 0}
+.start-card #connection-status:empty{display:none}

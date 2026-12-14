@@ -19,6 +19,11 @@ Docker/mittwald und Sicherungen: [Teamversion betreiben](docs/TEAM.md).
 
 ## Oberfläche
 
+Mit **Zurück** im Browser gehst du in Dialogen eine Ebene zurück, zum Beispiel
+von **Konto und Rechte** zu **Team und Zugänge** und dann zum Wochenplan.
+Das **×** schließt den Dialog. Unter **Mein Konto** wählst du Passwort,
+Zwei-Faktor-Anmeldung oder Sitzungsverwaltung einzeln aus.
+
 Links neben **Heute** öffnet der Filterbutton eine Auswahl der Mitarbeitenden.
 Eine oder mehrere Personen lassen sich im Dock und Wochenplan anzeigen;
 **Alle** setzt den Filter zurück. Die Auswahl bleibt je Konto in diesem Browser
@@ -190,7 +195,29 @@ Ungültige Zeiten lassen ihn mit einem Hinweis offen.
 Beim Löschen oder Herausziehen einer Aufgabe bleibt ihre Zeit unzugeordnet;
 Beginn und Ende angrenzender Aufgaben werden dabei nicht verändert.
 
-Die Desktop-App hat keine separate native Titelleiste. Freie Flächen im App-Kopf
+## Teamplan in der Desktop-App
+
+Beim Start wählst du **Lokal planen** oder **Online im Team**. Gib für die
+Online-Anmeldung die HTTPS-Adresse deiner Einrichtung ohne Unterpfad ein,
+etwa `https://flow.example.org`. Die App prüft die Verbindung und öffnet
+die Anmeldung in einem eigenen Fenster. Für lokale Tests ist auch
+`http://localhost:4174` möglich.
+
+Mit **Adresse auf diesem Gerät speichern** kannst du die zuletzt gewählte
+Adresse beim nächsten Start direkt öffnen. Über das Stiftsymbol änderst oder
+entfernst du sie. Das Gruppensymbol neben **Heute** führt vom lokalen Plan
+zurück zur Startauswahl. Jede Teamadresse hat eine vom Browser getrennte
+Anmeldung. Das Entfernen der Adresse beendet keine Sitzung. Wähle auf
+gemeinsam genutzten Geräten im Benutzermenü **Abmelden**.
+
+Der lokale Plan bleibt offline nutzbar und wird nicht automatisch übertragen.
+Hinweise zu [Einladungen und Datenübernahme](docs/TEAM.md) findest du im Teamhandbuch.
+
+Die Flux-Animation auf der Startseite und bei der Webanmeldung lässt sich
+unten rechts pausieren. Bei reduzierter Bewegung startet sie pausiert.
+Ohne WebGL zeigt Flow! ein Standbild.
+
+Das lokale Hauptfenster hat keine separate native Titelleiste. Freie Flächen im App-Kopf
 sind zum Verschieben des Fensters nutzbar; die nativen Schaltflächen zum
 Minimieren, Maximieren und Schließen bleiben oben rechts erhalten.
 
@@ -205,14 +232,14 @@ Versionierte Veröffentlichungen erscheinen zusätzlich unter **Releases**.
 3. Flow! über Startmenü oder Desktop-Verknüpfung öffnen.
 
 Die App funktioniert offline. Logo, Icon, Schrift, Excel- und Bildexport-Bibliotheken
-werden lokal mitgeliefert. Es gibt kein Konto und keinen Cloud-Abgleich.
+werden lokal mitgeliefert. Für die lokale Planung brauchst du kein Konto.
 Pläne bleiben im lokalen Electron-Benutzerprofil unter `%APPDATA%\Flow!`
 gespeichert, unabhängig vom Installationsordner und von App-Updates.
 Der Browser verwendet einen **separaten** Datenspeicher; Browser-Pläne werden
 nicht automatisch in die Desktop-App übernommen.
-Vor einem Wechsel oder Update kann über **Weitere Optionen → Plan als JSON
-speichern** eine Sicherung angelegt werden. Es gibt derzeit keinen JSON-Import
-in der Oberfläche.
+Vor einem Wechsel oder Update kannst du über **Weitere Optionen → Kompletten
+Plan exportieren** eine JSON-Sicherung anlegen und sie über **Plan importieren**
+wiederherstellen.
 
 Der Installer ist zunächst **nicht signiert**. Windows kann deshalb eine
 SmartScreen-Warnung anzeigen. Für eine breite öffentliche Distribution sollte

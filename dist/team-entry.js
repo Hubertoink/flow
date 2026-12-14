@@ -3,7 +3,10 @@
   const entry=document.querySelector('#team-entry');
   const escape=value=>String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   async function request(url,body){const response=await fetch(url,{method:body?'POST':'GET',headers:body?{'Content-Type':'application/json'}:{},body:body?JSON.stringify(body):undefined,credentials:'same-origin'});const result=await response.json();if(!response.ok)throw new Error(result.message||'Die Anfrage ist fehlgeschlagen.');return result;}
-  const card=(title,content)=>{entry.innerHTML=`<div class="auth-card"><div class="auth-brand"><img src="assets/Flow!_Logo.png" alt="" width="54" height="54"><span>Flow<b>!</b></span></div><h1>${title}</h1>${content}<p id="auth-error" class="form-error" role="alert"></p></div>`;};
+  let stopFlux;
+  const card=(title,content)=>{
+    if(!stopFlux&&typeof startFlux==='function')stopFlux=startFlux();
+    entry.innerHTML=`<div class="auth-card"><div class="auth-brand"><img src="assets/Flow!_Logo.png" alt="" width="54" height="54"><span>Flow<b>!</b></span></div><h1>${title}</h1>${content}<p id="auth-error" class="form-error" role="alert"></p></div>`;};
   const input=(label,key,type='text',extra='')=>`<label><span class="field-label">${label}</span><input name="${key}" type="${type}" required ${extra}></label>`;
   function wire(fn){const form=entry.querySelector('form');form.onsubmit=async e=>{e.preventDefault();const button=form.querySelector('button[type=submit]'),error=document.querySelector('#auth-error');button.disabled=true;error.textContent='';try{await fn(Object.fromEntries(new FormData(form)));}catch(cause){error.textContent=cause.message;}finally{if(button.isConnected)button.disabled=false;}};}
   function login(message=''){
@@ -32,6 +35,8 @@
     const bootstrap=await request('/api/bootstrap');
     const response=await fetch('/app-shell',{cache:'no-store'});if(!response.ok)throw new Error('Die Planungsoberfläche konnte nicht geladen werden.');
     const shell=new DOMParser().parseFromString(await response.text(),'text/html');shell.querySelectorAll('script').forEach(s=>s.remove());
+    stopFlux?.();
+    document.body.classList.remove('entry-page');
     document.body.innerHTML=shell.body.innerHTML;document.title=bootstrap.organization+' · Flow!';window.flowTeam={initialPlan:{...bootstrap.plan,settings:{...bootstrap.plan.settings,...bootstrap.preferences}},bootstrap};
     const version=releaseVersion||bootstrap.version;
     for(const src of ['team-client.js','icons.js','app.js','canvas.js','projects.js','vendor/exceljs.min.js','vendor/html-to-image.js','exports.js'])await script(`${src}?v=${encodeURIComponent(version)}`);

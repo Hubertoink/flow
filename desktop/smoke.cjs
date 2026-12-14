@@ -1,6 +1,6 @@
-const {app}=require('electron');
+const {app,BrowserWindow,session}=require('electron');
 (async()=>{
-  const {ready}=require('./main.cjs');
+  const {ready,parseTeamOrigin,teamPartition}=require('./main.cjs');
   app.setPath('userData',process.env.FLOW_SMOKE_USER_DATA);
   try{
     const window=await ready;
@@ -12,6 +12,52 @@ const {app}=require('electron');
       window.webContents.once('did-finish-load',resolve);
       window.webContents.once('did-fail-load',(_event,code,message)=>reject(new Error(`${code}: ${message}`)));
     });
+    if(window.isMenuBarVisible())throw new Error('Native menu bar should start hidden');
+    const run=code=>window.webContents.executeJavaScript(code);
+    const navigate=async selector=>{
+      const loaded=new Promise(resolve=>window.webContents.once('did-finish-load',resolve));
+      await run(`document.querySelector('${selector}').click()`);
+      await loaded;
+    };
+    if(window.webContents.getURL()!=='flow://app/start.html')throw new Error('Missing start screen');
+    for(const invalid of ['','not a domain','https://user@site.test','http://remote.test','https://site.test/path','https://site.test/#invite=abc','file:///file','https://site.test?token=a']){
+      if(parseTeamOrigin(invalid)!==null)throw new Error('Invalid origin accepted');
+    }
+    const origin='https://team.example.org';
+    if(parseTeamOrigin(' Team.Example.org/ ')!==origin||parseTeamOrigin('http://localhost:4174')!=='http://localhost:4174')throw new Error('Origin normalization failed');
+    if(teamPartition(origin)===teamPartition('https://other.example.org'))throw new Error('Shared team partition');
+    // Intercept only the isolated team session. CI never needs real accounts.
+    const teamSession=session.fromPartition(teamPartition(origin));
+    teamSession.protocol.handle('https',request=>request.url===origin+'/api/status'
+      ?Response.json({ready:true}):new Response('<h1>Team</h1>',{headers:{'Content-Type':'text/html'}}));
+    const savedOrigin=await run(`(async()=>{
+      document.querySelector('#start-team').click();
+      const input=document.querySelector('#team-address');
+      input.value='team.example.org';
+      input.form.requestSubmit();
+      for(let i=0;i<100&&input.disabled;i++)await new Promise(r=>setTimeout(r,100));
+      return document.querySelector('#connection-error').textContent||localStorage.getItem('flow-team-origin');
+    })()`);
+    if(savedOrigin!==origin)throw new Error('Failed to connect and remember team: '+savedOrigin);
+    const team=BrowserWindow.getAllWindows().find(win=>win!==window);
+    if(!team||team.webContents.session!==teamSession||teamSession===window.webContents.session)throw new Error('Missing isolated team window');
+    team.hide();
+    if(team.webContents.getURL()!==origin+'/')throw new Error('Unexpected team URL');
+    if(!await team.webContents.executeJavaScript("document.querySelector('h1')?.textContent==='Team' && typeof flowDesktop==='undefined' && typeof require==='undefined' && !localStorage.getItem('flow-plan-v1')"))throw new Error('Team renderer isolation failed');
+    await run("window.flowDesktop.openTeam('team.example.org')");
+    if(BrowserWindow.getAllWindows().length!==2)throw new Error('Duplicate team window');
+    team.destroy();
+    teamSession.protocol.unhandle('https');
+    await navigate('#start-local');
+    await navigate('#desktop-team');
+    if(await run("document.querySelector('#team-host').textContent")!==origin)throw new Error('Team address was not remembered');
+    await run("document.querySelector('#edit-team').click(); document.querySelector('#forget-team').click()");
+    if(await run("localStorage.getItem('flow-team-origin')"))throw new Error('Team address was not removed');
+    await navigate('#start-local');
+    console.log('PASS: start selection, custom team address, isolated login, persistence, removal and local plan.');
+    // Navigating while hidden can suspend animation frames in the new renderer.
+    window.webContents.setBackgroundThrottling(true);
+    window.webContents.setBackgroundThrottling(false);
     for(const [theme,color] of [['light','#eef1f7'],['catppuccin','#1e1e2e'],['dark','#10151f']]){
       await window.webContents.executeJavaScript(`(async()=>{
         openSettings();document.querySelector('#theme').value='${theme}';
@@ -21,7 +67,6 @@ const {app}=require('electron');
       })()`);
       if(window.getBackgroundColor().toLowerCase()!==color)throw new Error('Desktop window theme was not applied: '+theme);
     }
-    if(window.isMenuBarVisible())throw new Error('Native menu bar should start hidden');
     for(const [width,height] of [[850,650],[1440,960]]){
       window.setSize(width,height);
       await window.webContents.executeJavaScript(`(async()=>{

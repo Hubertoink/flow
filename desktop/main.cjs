@@ -1,5 +1,6 @@
-const {app,BrowserWindow,Menu,protocol,net,dialog,ipcMain}=require('electron');
+const {app,BrowserWindow,Menu,protocol,net,dialog,ipcMain,session}=require('electron');
 const path=require('node:path');
+const {createHash}=require('node:crypto');
 const {pathToFileURL}=require('node:url');
 
 app.setName('Flow!');
@@ -7,6 +8,74 @@ app.setPath('userData',path.join(app.getPath('appData'),'Flow!'));
 protocol.registerSchemesAsPrivileged([{scheme:'flow',privileges:{standard:true,secure:true,supportFetchAPI:true,corsEnabled:true}}]);
 
 let mainWindow=null,updater=null,updateState={status:'idle'};
+const teamWindows=new Map();
+
+function parseTeamOrigin(input){
+  if(typeof input!=='string'||input.length>300)return null;
+  const address=input.trim();
+  if(!/^(?:https?:\/\/)?[^\s/?#@\\]+\/?$/i.test(address))return null;
+  const url=URL.parse(address.includes('://')?address:'https://'+address);
+  if(!url||!url.hostname)return null;
+  const local=['localhost','127.0.0.1','[::1]'].includes(url.hostname);
+  if(url.protocol!=='https:'&&!(local&&url.protocol==='http:'))return null;
+  return url.origin;
+}
+function teamPartition(origin){
+  return 'persist:flow-team-'+createHash('sha256').update(origin).digest('hex');
+}
+ipcMain.handle('flow-open-team',async(event,address)=>{
+  if(!mainWindow||event.sender!==mainWindow.webContents||event.senderFrame!==mainWindow.webContents.mainFrame)throw new Error('Unbekannter Absender');
+  const origin=parseTeamOrigin(address);
+  if(!origin)return {error:'Gib die HTTPS-Adresse deines Teams ohne Unterpfad oder Einladungslink ein.'};
+  const existing=teamWindows.get(origin);
+  if(existing){
+    if(existing.isMinimized())existing.restore();
+    existing.focus();
+    return {origin};
+  }
+  // Each installation gets separate cookies and no preload or local Flow protocol.
+  const teamSession=session.fromPartition(teamPartition(origin));
+  teamSession.setPermissionRequestHandler((_contents,_permission,callback)=>callback(false));
+  try{
+    const response=await teamSession.fetch(origin+'/api/status',{
+      credentials:'omit',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(8000),
+    });
+    if(!response.ok||!response.headers.get('content-type')?.includes('application/json'))return {error:'Unter dieser Adresse wurde kein Flow!-Team gefunden.'};
+    const status=await response.json();
+    if(status.ready!==true)return {error:status.ready===false?'Dieses Team ist noch nicht eingerichtet.':'Prüfe die Adresse deiner Flow!-Installation.'};
+  }catch{return {error:'Team nicht erreichbar. Prüfe die Adresse und deine Internetverbindung.'};}
+  if(event.sender.isDestroyed()||event.senderFrame!==event.sender.mainFrame)return;
+  const win=new BrowserWindow({
+    width:1400,height:940,minWidth:850,minHeight:650,show:false,
+    title:'Flow! · '+origin,autoHideMenuBar:true,backgroundColor:'#10151f',
+    webPreferences:{session:teamSession,contextIsolation:true,nodeIntegration:false,sandbox:true},
+  });
+  teamWindows.set(origin,win);
+  win.once('closed',()=>teamWindows.delete(origin));
+  win.on('page-title-updated',event=>event.preventDefault());
+  const contents=win.webContents;
+  const stayOnTeam=(event,url)=>{
+    if(!url.startsWith(origin+'/'))event.preventDefault();
+  };
+  contents.on('will-navigate',stayOnTeam);
+  contents.on('will-redirect',stayOnTeam);
+  contents.setWindowOpenHandler(()=>({action:'deny'}));
+  contents.on('will-attach-webview',event=>event.preventDefault());
+  contents.on('before-input-event',(event,key)=>{
+    if(key.type==='keyDown'&&key.alt&&key.key==='ArrowLeft'&&contents.navigationHistory.canGoBack()){
+      event.preventDefault();
+      contents.navigationHistory.goBack();
+    }
+  });
+  try{
+    await win.loadURL(origin+'/');
+    win.show();
+    return {origin};
+  }catch{
+    if(!win.isDestroyed())win.destroy();
+    return {error:'Die Anmeldung konnte nicht geladen werden.'};
+  }
+});
 function updateSupport(){
   if(!app.isPackaged)return {supported:false,reason:'Updates sind nur in der installierten App verfügbar.'};
   if(process.platform==='linux'&&!process.env.APPIMAGE)return {supported:false,reason:'Diese Installation wird über den Paketmanager aktualisiert (z. B. yay -Syu).'};
@@ -74,18 +143,18 @@ function createWindow(){
   window.once('closed',()=>ipcMain.removeListener('flow-theme',updateTheme));
   mainWindow=window;
   window.webContents.setWindowOpenHandler(()=>({action:'deny'}));
-  window.webContents.on('will-navigate',(event,url)=>{if(url!=='flow://app/index.html'&&url!=='flow://app/')event.preventDefault();});
+  window.webContents.on('will-navigate',(event,url)=>{if(url!=='flow://app/index.html'&&url!=='flow://app/start.html'&&url!=='flow://app/')event.preventDefault();});
   window.webContents.on('will-attach-webview',event=>event.preventDefault());
   window.webContents.session.setPermissionRequestHandler((_contents,_permission,callback)=>callback(false));
   window.webContents.session.on('will-download',(_event,item)=>{
     item.setSaveDialogOptions({title:'Flow! Export speichern',defaultPath:path.join(app.getPath('downloads'),path.basename(item.getFilename()))});
   });
   Menu.setApplicationMenu(Menu.buildFromTemplate([
-    {label:'Datei',submenu:[{label:'Drucken',accelerator:'Ctrl+P',click:()=>window.webContents.print()}, {type:'separator'},{role:'quit',label:'Beenden'}]},
+    {label:'Datei',submenu:[{label:'Drucken',accelerator:'Ctrl+P',click:(_item,focused)=>focused?.webContents.print()}, {type:'separator'},{role:'quit',label:'Beenden'}]},
     {label:'Bearbeiten',submenu:[{role:'undo',label:'Rückgängig'},{role:'redo',label:'Wiederholen'},{type:'separator'},{role:'cut',label:'Ausschneiden'},{role:'copy',label:'Kopieren'},{role:'paste',label:'Einfügen'},{role:'selectAll',label:'Alles auswählen'}]},
     {label:'Ansicht',submenu:[{role:'reload',label:'Neu laden'},{role:'togglefullscreen',label:'Vollbild'}]},
   ]));
-  window.loadURL('flow://app/index.html').catch(error=>{console.error('Flow! konnte nicht starten:',error);dialog.showErrorBox('Flow! Start fehlgeschlagen',error.message);app.exit(1);});
+  window.loadURL('flow://app/start.html').catch(error=>{console.error('Flow! konnte nicht starten:',error);dialog.showErrorBox('Flow! Start fehlgeschlagen',error.message);app.exit(1);});
   return window;
 }
 
@@ -103,4 +172,4 @@ const ready=app.whenReady().then(()=>{
   return createWindow();
 });
 app.on('window-all-closed',()=>app.quit());
-module.exports={ready};
+module.exports={ready,teamPartition,parseTeamOrigin};

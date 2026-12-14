@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="de" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>Flow!</title>
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="themes.css">
+  <link rel="stylesheet" href="entry.css">
+</head>
+<body class="entry-page">
+  <main class="team-entry">
+    <div class="auth-card start-card">
+      <div class="auth-brand"><img src="assets/Flow!_Logo.png" alt="" width="44" height="44"><span>Flow<b>!</b></span></div>
+      <section id="choose-mode">
+        <h1>Wie möchtest du planen?</h1>
+        <div class="start-options">
+          <div class="start-option">
+            <button type="button" id="start-local">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M12 17v4M8 21h8"/></svg>
+              <span>Lokal planen<small>Offline auf diesem Gerät</small></span>
+              <i data-icon="chevron-right"></i>
+            </button>
+          </div>
+          <div class="start-option">
+            <button type="button" id="start-team">
+              <i data-icon="users"></i>
+              <span>Online im Team<small id="team-host"></small></span>
+              <i data-icon="chevron-right"></i>
+            </button>
+            <button type="button" id="edit-team" hidden aria-label="Teamadresse ändern" title="Teamadresse ändern"><i data-icon="edit"></i></button>
+          </div>
+        </div>
+      </section>
+      <section id="connect-team" hidden>
+        <h1>Mit Team verbinden</h1>
+        <p>Gib die Webadresse deiner Flow!-Installation ein. Die Anmeldung öffnet sich in einem eigenen Fenster.</p>
+        <form id="team-address-form">
+          <label><span class="field-label">Teamadresse</span>
+            <input id="team-address" required maxlength="300" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://flow.beispiel.de">
+          </label>
+          <label class="remember"><input id="remember-team" type="checkbox" checked>Adresse auf diesem Gerät speichern</label>
+          <button type="button" id="forget-team" hidden class="subtle-button">Gespeicherte Adresse entfernen</button>
+          <div class="form-actions">
+            <button type="button" id="team-back" class="secondary-button">Zurück</button>
+            <button type="submit" class="primary-button">Verbinden</button>
+          </div>
+        </form>
+      </section>
+      <p class="form-error" id="connection-error" role="alert"></p>
+      <p id="connection-status" role="status"></p>
+    </div>
+  </main>
+  <div class="entry-drag"></div>
+  <script src="icons.js"></script>
+  <script src="flux.js"></script>
+  <script src="start.js"></script>
+</body>
+</html>

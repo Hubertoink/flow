@@ -12,8 +12,20 @@ export async function runBrowserTests({url,email,password}){
     activePage=page;observedErrors=errors;
     page.on('pageerror',error=>errors.push(error.message));
     page.on('request',request=>{const asset=new URL(request.url());if(/\.(css|js)$/.test(asset.pathname))assetRequests.push(asset);});
-    await page.goto(url);await page.getByLabel('E-Mail',{exact:true}).fill(email);await page.getByLabel('Passwort',{exact:true}).fill(password);await page.getByRole('button',{name:'Anmelden',exact:true}).click();
+    await page.goto(url+'/api/status');
+    await page.emulateMedia({reducedMotion:'reduce'});
+    await page.goto(url);await page.locator('#forgot-password').waitFor();
+    if(await page.locator('.flux-canvas').count()){
+      const toggle=page.locator('.flux-toggle');
+      assert.equal(await toggle.getAttribute('aria-label'),'Animation abspielen');
+      await toggle.click();
+      assert.equal(await toggle.getAttribute('aria-label'),'Animation pausieren');
+      await toggle.click();
+    }else assert(await page.locator('body.flux-still').count(),'Login needs a fallback without WebGL');
+    await page.getByLabel('E-Mail',{exact:true}).fill(email);await page.getByLabel('Passwort',{exact:true}).fill(password);await page.getByRole('button',{name:'Anmelden',exact:true}).click();
     await page.locator('#team-user-toggle').waitFor();await page.waitForFunction(()=>!document.body.classList.contains('team-saving'));
+    assert.equal(await page.locator('.flux-canvas,.flux-toggle,.flux-still,.entry-page').count(),0);
+    await page.emulateMedia({reducedMotion:'no-preference'});
     assert.equal(await page.locator('#team-version').textContent(),await page.evaluate(()=>'v'+flowTeam.bootstrap.version));
     assert.equal(await page.locator('#team-status svg').count(),1);
     const releaseVersion=await page.evaluate(()=>flowTeam.bootstrap.version);
@@ -24,6 +36,8 @@ export async function runBrowserTests({url,email,password}){
     }
     await page.setViewportSize({width:1366,height:768});await page.screenshot({path:'.flow-local/footer-version.png',fullPage:true});
     await page.setViewportSize({width:1280,height:720});
+    // Let the resize event that dismisses tooltips finish before keyboard focus.
+    await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
     await page.locator('#team-status').focus();await page.waitForFunction(()=>!document.querySelector('#flow-tooltip').hidden&&document.querySelector('#flow-tooltip').textContent==='Gespeichert');
     await page.locator('#settings-button').click();await page.locator('#settings-tab-breaks').click();await page.locator('#break-form .primary-button').click();
     await page.waitForFunction(()=>document.querySelector('#toast')?.matches(':popover-open'));
@@ -195,12 +209,62 @@ export async function runBrowserTests({url,email,password}){
     await fixedDefault.uncheck();await page.locator('#team-default-lock-form button').click();
     await page.waitForFunction(()=>flowTeam.bootstrap.plan.settings.defaultShiftLock==='open'&&!document.body.classList.contains('team-saving'));
     await page.getByRole('button',{name:'Rechte & Konto'}).first().click();
-    const choice=page.locator('input[name=viewDrafts]');assert((await choice.boundingBox()).width<=20);await page.screenshot({path:'.flow-local/rights-layout.png',fullPage:true});await page.locator('#modal-close').click();
+    const choice=page.locator('input[name=viewDrafts]');assert((await choice.boundingBox()).width<=20);await page.screenshot({path:'.flow-local/rights-layout.png',fullPage:true});
+    for(const width of [1280,390]){
+      await page.setViewportSize({width,height:640});
+      const header=page.locator('#modal .modal-top'),save=page.locator('#team-member-form [type=submit]');
+      if(width===390){
+        const row=page.locator('[data-rights-person]:visible').nth(1);
+        await row.scrollIntoViewIfNeeded();
+        assert(await row.getByText('Aufgaben',{exact:true}).isVisible());
+        await page.screenshot({path:'.flow-local/rights-mobile.png'});
+      }
+      const before=await header.boundingBox(),beforeSave=await save.boundingBox();
+      const bounds=await page.locator('#team-member-form .team-dialog-body').evaluate(el=>{
+        el.scrollTop=el.scrollHeight;
+        return {offset:el.scrollTop,overflow:el.scrollWidth-el.clientWidth};
+      });
+      assert(bounds.offset>0);assert.equal(bounds.overflow,0);
+      assert.deepEqual(await header.boundingBox(),before);assert.deepEqual(await save.boundingBox(),beforeSave);
+      await page.screenshot({path:'.flow-local/rights-scrolled-'+width+'.png'});
+    }
+    await page.setViewportSize({width:1280,height:720});
+    await page.goBack();await page.locator('#team-invite').waitFor();
+    await page.locator('#team-invite').click();await page.locator('#team-invite-back').click();
+    await page.goBack();await page.locator('#modal').waitFor({state:'hidden'});
+    await page.locator('#settings-button').click();await page.locator('#settings-tab-people').click();
+    await page.locator('[data-edit-person]').first().click();
+    const name=page.locator('#person-form [name=name]');await name.fill('Ungespeichert');
+    await page.locator('#delete-person').click();await page.goBack();
+    assert.equal(await name.inputValue(),'Ungespeichert');
+    await page.goBack();await page.locator('#settings-editor').waitFor({state:'hidden'});
+    assert(await page.locator('#settings-panel-people').isVisible());
+    await page.goBack();await page.locator('#modal').waitFor({state:'hidden'});
     await page.locator('#team-user-toggle').click();await page.locator('#team-account').click();
-    const lastPassword=await page.locator('#team-password-form input[name=repeat]').boundingBox(),savePassword=await page.locator('#team-password-form button[type=submit]').boundingBox();assert(savePassword.y-lastPassword.y-lastPassword.height>=16);await page.screenshot({path:'.flow-local/account-layout.png',fullPage:true});await page.locator('#modal-close').click();
+    assert.equal(await page.locator('#modal input[type=password]').count(),0);
+    await page.screenshot({path:'.flow-local/account-overview.png',fullPage:true});
+    await page.locator('#team-revoke-own').click();
+    await page.locator('#account-back').click();
+    await page.locator('#account-twofactor').click();
+    await page.locator('#team-twofactor-form').waitFor();
+    await page.goBack();
+    await page.locator('#account-password').click();
+    const lastPassword=await page.locator('#team-password-form input[name=repeat]').boundingBox(),savePassword=await page.locator('#team-password-form button[type=submit]').boundingBox();assert(savePassword.y-lastPassword.y-lastPassword.height>=16);await page.screenshot({path:'.flow-local/account-layout.png',fullPage:true});
+    const passwordForm=page.locator('#team-password-form');
+    await passwordForm.locator('[name=currentPassword]').fill('Testwert1234');
+    await passwordForm.locator('[name=newPassword]').fill('Testwert5678');
+    await passwordForm.locator('[name=repeat]').fill('Testwert9876');
+    await passwordForm.locator('[type=submit]').click();
+    assert.match(await page.locator('#team-dialog-error').textContent(),/stimmen nicht überein/);
+    await page.goBack();
+    await page.locator('#account-password').click();
+    assert.equal(await passwordForm.locator('[name=currentPassword]').inputValue(),'');
+    await page.locator('#modal-close').click();
     await page.locator('#team-user-toggle').click();await page.locator('#team-management').click();
     await page.locator('#team-invite').click();await page.locator('#team-invitation-form input[name=name]').fill('Browser User');await page.locator('#team-invitation-form input[name=email]').fill('browser@example.org');await page.getByRole('button',{name:'Einladung erstellen'}).click();
     await page.locator('#new-invitation-link').waitFor();const link=await page.locator('#new-invitation-link').inputValue();
+    await page.locator('#invitation-done').click();
+    await page.locator('#modal').getByText('browser@example.org',{exact:true}).waitFor();
     const invitedContext=await browser.newContext(),invited=await invitedContext.newPage();invited.on('pageerror',error=>errors.push(error.message));await invited.goto(link);await invited.getByLabel('Dein Passwort',{exact:true}).fill('Browser-Passwort-2026!');await invited.getByLabel('Passwort wiederholen').fill('Browser-Passwort-2026!');await invited.getByRole('button',{name:'Einladung annehmen'}).click();await invited.locator('#team-user-toggle').waitFor();await invited.locator('#team-user-toggle').click();assert(!await invited.locator('#team-management').isVisible());
     assert(await invited.locator('#team-week-lock-toggle').isDisabled());
     await invited.locator('#team-account').click();await invited.locator('#team-logout').click();await invited.getByRole('button',{name:'Anmelden',exact:true}).waitFor();
@@ -234,8 +298,13 @@ export async function runBrowserTests({url,email,password}){
     await page.screenshot({path:'.flow-local/delete-person.png',fullPage:true});await page.locator('#cancel-delete-person').click();await page.locator('#delete-person').click();await page.locator('#confirm-delete-person').click();
     await page.waitForFunction(()=>!data.people.some(p=>p.name==='Löschtest')&&!document.body.classList.contains('team-saving'));await page.locator('#modal-close').click();
     await page.locator('#team-user-toggle').click();await page.locator('#team-management').click();await page.locator('tr').filter({hasText:'browser@example.org'}).getByRole('button',{name:'Rechte & Konto'}).click();await page.locator('#member-delete').click();
-    await page.screenshot({path:'.flow-local/delete-account.png',fullPage:true});await page.locator('#cancel-member-delete').click();await page.locator('#member-delete').click();await page.locator('#confirm-member-delete').click();
+    await page.screenshot({path:'.flow-local/delete-account.png',fullPage:true});await page.goBack();await page.locator('#member-delete').click();await page.locator('#cancel-member-delete').click();await page.locator('#member-delete').click();await page.locator('#confirm-member-delete').click();
     await page.locator('#team-invite').waitFor();assert.equal(await page.evaluate(async()=>(await (await fetch('/api/team')).json()).members.some(m=>m.email==='browser@example.org')),false);
+    await page.locator('[data-edit-member]').first().click();
+    await page.locator('#modal-close').click();
+    await page.waitForFunction(()=>!history.state?.flowDialogDepth);
+    await page.goBack();
+    assert.equal(page.url(),url+'/api/status','Closing nested dialogs leaves no extra Back steps');
     assert.deepEqual(errors,[]);
     console.log('PASS: Browser-Anmeldung, Schichterstellung, Zeitsperre mit freier Aufgabenplanung, Speicherung/Neuladen, Einladung, Mitarbeiterzugang, Abmeldung und schmale Ansicht.');
   }catch(error){console.error(error);if(activePage){console.error('Browserdiagnose:',JSON.stringify({errors:observedErrors,state:await activePage.evaluate(()=>({banner:document.querySelector('#team-error-banner')?.textContent,status:document.querySelector('#team-status')?.textContent,saving:document.body.className,shifts:typeof data==='undefined'?[]:data.shifts.map(s=>({id:s.id,lock:s.lock}))})).catch(()=>({}))}));await activePage.screenshot({path:'.flow-local/browser-failure.png',fullPage:true}).catch(()=>{});}throw error;}finally{await browser.close();}

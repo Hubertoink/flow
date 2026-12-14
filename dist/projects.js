@@ -171,7 +171,7 @@ let projectFocus=null;
 function openProjectFocus(id){
   const project=getProject(id);if(!project)return;
   closePanel();projectFocus={id,draft:structuredClone(project),selected:project.phases[0].id};
-  const dialog=$('#project-focus');renderProjectFocus();dialog.showModal();
+  const dialog=$('#project-focus');renderProjectFocus();dialogNavigation.show(dialog,closeProjectFocus);
 }
 function closeProjectFocus(){
   const id=projectFocus?.id;$('#project-focus').close();projectFocus=null;

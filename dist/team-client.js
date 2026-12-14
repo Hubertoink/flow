@@ -214,44 +214,66 @@
     if(!admin()&&!state.member.permissions.manageActivities)panel.querySelectorAll('#activity-name,#activity-start,#activity-end,#activity-delete,#activity-form .primary-button').forEach(el=>el.disabled=true);
     panel.querySelectorAll('[data-unassign]').forEach(button=>{const s=data.shifts.find(s=>s.segments.some(t=>t.id===button.dataset.unassign)),t=s?.segments.find(t=>t.id===button.dataset.unassign);button.disabled=!s||!!taskReason(s,t);});
   };
-  function modal(title,html,{wide=true}={}){openModal(`${modalTop(escape(title))}<div class="team-dialog-body">${html}</div><p id="team-dialog-error" class="form-error" role="alert"></p>`);document.querySelector('#modal').classList.toggle('team-modal',wide);}
+  function modal(title,html,{wide=true,nested=false,onReturn,formId,footer=''}={}){
+    const dialog=document.querySelector('#modal');
+    if(!toastElement.hidden&&!toastElement.querySelector('button'))hideToast();
+    if(nested)dialogNavigation.enter(dialog,document.querySelector('#modal-content'),onReturn);
+    const body=`<div class="team-dialog-body">${html}</div><p id="team-dialog-error" class="form-error" role="alert"></p>`;
+    openModal(modalTop(escape(title))+(formId?`<form class="team-dialog-form" id="${formId}">${body}${footer}</form>`:body));
+    dialog.classList.add('team-dialog');
+    dialog.classList.toggle('team-modal',wide);
+  }
   function action(fn){return async e=>{const target=e.currentTarget.tagName==='FORM'?e.currentTarget.querySelector('[type=submit]'):e.currentTarget;target.disabled=true;try{await fn(e);}catch(error){document.querySelector('#team-dialog-error')?.replaceChildren(document.createTextNode(error.message));}finally{if(target.isConnected)target.disabled=false;}};}
   const personOptions=(selected,none=true)=>`${none?'<option value="">Keine Verknüpfung</option>':''}${data.people.map(p=>`<option value="${p.id}" ${p.id===selected?'selected':''}>${escape(p.name)}</option>`).join('')}`;
   const actionLabels={create:'Anlegen',update:'Ändern',delete:'Löschen',tasks:'Aufgaben'};
   const defaultRights=()=>({self:{create:true,update:true,delete:true,tasks:true},delegates:[],manageActivities:false,viewScope:'team',viewDrafts:true});
   function rightsFields(permissions,personId){
     const rows=[{id:'self',name:'Eigene Person',rights:permissions.self,until:''},...data.people.map(p=>({id:p.id,name:p.name,rights:permissions.delegates.find(d=>d.personId===p.id)||{},until:permissions.delegates.find(d=>d.personId===p.id)?.until||''}))];
-    return `<fieldset><legend>Planungsrechte</legend><p class="modal-note">Arbeitszeiten und Aufgaben werden getrennt freigegeben. Schicht- und Wochensperren gelten zusätzlich.</p><div class="team-rights"><table class="team-table"><thead><tr><th>Für wen?</th>${Object.values(actionLabels).map(label=>`<th>${label}</th>`).join('')}<th>Bis einschließlich</th></tr></thead><tbody>${rows.map(row=>`<tr data-rights-person="${row.id}" ${row.id===personId?'hidden':''}><td>${escape(row.name)}</td>${Object.entries(actionLabels).map(([key,label])=>`<td><input type="checkbox" data-right="${key}" aria-label="${escape(row.name)}: ${label}" ${row.rights[key]?'checked':''}></td>`).join('')}<td>${row.id==='self'?'Unbefristet':`<input type="date" data-until value="${row.until}" aria-label="Freigabe für ${escape(row.name)} bis einschließlich"></td>`}</tr>`).join('')}</tbody></table></div></fieldset><div class="team-form-grid"><label><span class="field-label">Sichtbare Personen</span><select name="viewScope"><option value="team" ${permissions.viewScope==='team'?'selected':''}>Gesamtes Team</option><option value="self" ${permissions.viewScope==='self'?'selected':''}>Eigene Person</option><option value="delegated" ${permissions.viewScope==='delegated'?'selected':''}>Eigene und delegierte Personen</option></select></label><div><label class="team-choice"><input name="viewDrafts" type="checkbox" ${permissions.viewDrafts?'checked':''}> Entwürfe sehen und planen</label><label class="team-choice"><input name="manageActivities" type="checkbox" ${permissions.manageActivities?'checked':''}> Gemeinsame Tagesaufgaben verwalten</label></div></div>`;
+    return `<fieldset><legend>Planungsrechte</legend><p class="modal-note">Arbeitszeiten und Aufgaben werden getrennt freigegeben. Schicht- und Wochensperren gelten zusätzlich.</p><div class="team-rights"><table class="team-table"><thead><tr><th>Für wen?</th>${Object.values(actionLabels).map(label=>`<th>${label}</th>`).join('')}<th>Bis einschließlich</th></tr></thead><tbody>${rows.map(row=>`<tr data-rights-person="${row.id}" ${row.id===personId?'hidden':''}><td>${escape(row.name)}</td>${Object.entries(actionLabels).map(([key,label])=>`<td><label><input type="checkbox" data-right="${key}" aria-label="${escape(row.name)}: ${label}" ${row.rights[key]?'checked':''}><span>${label}</span></label></td>`).join('')}<td>${row.id==='self'?'Unbefristet':`<span>Bis einschließlich</span><input type="date" data-until value="${row.until}" aria-label="Freigabe für ${escape(row.name)} bis einschließlich"></td>`}</tr>`).join('')}</tbody></table></div></fieldset><div class="team-form-grid"><label><span class="field-label">Sichtbare Personen</span><select name="viewScope"><option value="team" ${permissions.viewScope==='team'?'selected':''}>Gesamtes Team</option><option value="self" ${permissions.viewScope==='self'?'selected':''}>Eigene Person</option><option value="delegated" ${permissions.viewScope==='delegated'?'selected':''}>Eigene und delegierte Personen</option></select></label><div><label class="team-choice"><input name="viewDrafts" type="checkbox" ${permissions.viewDrafts?'checked':''}> Entwürfe sehen und planen</label><label class="team-choice"><input name="manageActivities" type="checkbox" ${permissions.manageActivities?'checked':''}> Gemeinsame Tagesaufgaben verwalten</label></div></div>`;
   }
   function readRights(form,personId){const permissions={self:{},delegates:[],manageActivities:form.elements.manageActivities.checked,viewScope:form.elements.viewScope.value,viewDrafts:form.elements.viewDrafts.checked};form.querySelectorAll('[data-rights-person]').forEach(row=>{const rights=Object.fromEntries([...row.querySelectorAll('[data-right]')].map(el=>[el.dataset.right,el.checked]));if(row.dataset.rightsPerson==='self')permissions.self=rights;else if(row.dataset.rightsPerson!==personId&&Object.values(rights).some(Boolean))permissions.delegates.push({personId:row.dataset.rightsPerson,...rights,until:row.querySelector('[data-until]').value});});return permissions;}
   function wirePerson(form){form.elements.personId.onchange=()=>{const selected=form.elements.personId.value;form.querySelectorAll('[data-rights-person]').forEach(row=>row.hidden=row.dataset.rightsPerson===selected);if(form.elements.name){const p=data.people.find(p=>p.id===selected);if(p)form.elements.name.value=p.name;}};}
   async function openTeam(){
-    const response=await request('/api/team');
+    const current=document.querySelector('#modal[open] #modal-title'),response=await request('/api/team');
+    if(current!==document.querySelector('#modal[open] #modal-title'))return;
     modal('Team und Zugänge',`<div class="team-toolbar"><p class="modal-note">${escape(state.organization)} · ${response.members.length} Konten</p><button id="team-invite" class="primary-button">Person einladen</button></div><div class="team-rights"><table class="team-table"><thead><tr><th>Konto</th><th>Person / Rolle</th><th>Status</th><th></th></tr></thead><tbody>${response.members.map(m=>`<tr><td><strong>${escape(m.name)}</strong><small>${escape(m.email)}</small></td><td>${escape(data.people.find(p=>p.id===m.personId)?.name||'Nicht verknüpft')}<small>${m.role==='admin'?'Admin':'Mitarbeitend'}</small></td><td>${m.active?'Aktiv':'Deaktiviert'}<small>${m.twoFactorEnabled?'2FA aktiv':'2FA aus'}</small></td><td><button data-edit-member="${m.userId}">Rechte & Konto</button></td></tr>`).join('')}</tbody></table></div><h3>Einladungen</h3>${response.invitations.length?`<div class="team-rights"><table class="team-table"><tbody>${response.invitations.map(i=>`<tr><td>${escape(i.name)}<small>${escape(i.email)}</small></td><td>${i.acceptedAt?'Angenommen':i.revokedAt?'Widerrufen':Date.parse(i.expiresAt)<Date.now()?'Abgelaufen':'Offen bis '+new Date(i.expiresAt).toLocaleDateString('de-DE')}</td><td>${!i.acceptedAt&&!i.revokedAt?`<button data-revoke-invite="${i.id}">Widerrufen</button>`:''}</td></tr>`).join('')}</tbody></table></div>`:'<p class="modal-note">Noch keine Einladungen.</p>'}${state.localMail?'<button id="team-outbox" class="secondary-button">Lokalen Postausgang öffnen</button>':''}<p class="modal-note">Mitarbeitendenprofile legst du unter Einstellungen → Mitarbeitende an. Eine Einladung verknüpft das Profil mit einem Konto.</p>`);
     document.querySelector('.team-dialog-body').insertAdjacentHTML('afterbegin',`<form id="team-default-lock-form"><label class="team-choice"><input type="checkbox" name="fixed" ${data.settings.defaultShiftLock==='times'?'checked':''}> Neue Schichten mit fixierten Zeiten anlegen</label><p class="modal-note">Gilt für neue Schichten und Kopien aller Personen. Aufgaben bleiben planbar. Bestehende Schichten bleiben unverändert; ein Admin kann Zeiten über das Schlüsselicon freigeben.</p><button type="submit" class="secondary-button">Schichtvorgabe speichern</button></form>`);
     document.querySelector('#team-default-lock-form').onsubmit=action(async event=>{event.preventDefault();data.settings.defaultShiftLock=event.currentTarget.elements.fixed.checked?'times':'open';if(await team.save())toast('Schichtvorgabe gespeichert.');});
     document.querySelector('#team-invite').onclick=()=>invitationForm();
     document.querySelectorAll('[data-edit-member]').forEach(button=>button.onclick=()=>memberForm(response.members.find(m=>m.userId===button.dataset.editMember)));
     document.querySelectorAll('[data-revoke-invite]').forEach(button=>button.onclick=action(async()=>{await request('/api/invitations/'+button.dataset.revokeInvite,{},'DELETE');await openTeam();}));
-    document.querySelector('#team-outbox')?.addEventListener('click',()=>openOutbox());
+    document.querySelector('#team-outbox')?.addEventListener('click',()=>openOutbox(true));
   }
   function invitationForm(){
-    modal('Person einladen',`<form id="team-invitation-form"><div class="team-form-grid"><label><span class="field-label">Mitarbeitendenprofil</span><select name="personId">${personOptions(null)}</select></label><label><span class="field-label">Rolle</span><select name="role"><option value="member">Mitarbeitend</option><option value="admin">Admin</option></select></label><label><span class="field-label">Name</span><input name="name" required maxlength="80"></label><label><span class="field-label">E-Mail</span><input name="email" type="email" required maxlength="254"></label></div>${rightsFields(defaultRights(),null)}<div class="form-actions"><button type="button" id="team-invite-back" class="secondary-button">Zurück</button><button type="submit" class="primary-button">Einladung erstellen</button></div></form>`);
-    const form=document.querySelector('#team-invitation-form');wirePerson(form);document.querySelector('#team-invite-back').onclick=()=>openTeam();
-    form.onsubmit=action(async e=>{e.preventDefault();const fields=new FormData(form),personId=fields.get('personId')||null;const result=await request('/api/invitations',{personId,name:fields.get('name'),email:fields.get('email'),role:fields.get('role'),permissions:readRights(form,personId)});modal('Einladung erstellt',`<p>${escape(result.message)}</p><p class="modal-note">Der Link ist sieben Tage gültig und kann einmal verwendet werden.</p><div class="team-invite-link"><input id="new-invitation-link" readonly value="${escape(result.url)}"><button id="copy-invitation" class="secondary-button">Kopieren</button></div><button id="invitation-done" class="primary-button">Zum Team</button>`);document.querySelector('#copy-invitation').onclick=action(async()=>{await navigator.clipboard.writeText(result.url);toast('Einladungslink kopiert.');});document.querySelector('#invitation-done').onclick=()=>openTeam();});
+    let created=false;
+    modal('Person einladen',`<div class="team-form-grid"><label><span class="field-label">Mitarbeitendenprofil</span><select name="personId">${personOptions(null)}</select></label><label><span class="field-label">Rolle</span><select name="role"><option value="member">Mitarbeitend</option><option value="admin">Admin</option></select></label><label><span class="field-label">Name</span><input name="name" required maxlength="80"></label><label><span class="field-label">E-Mail</span><input name="email" type="email" required maxlength="254"></label></div>${rightsFields(defaultRights(),null)}`,{
+      nested:true,formId:'team-invitation-form',
+      onReturn:()=>{if(created)openTeam().catch(error=>toast(error.message));},
+      footer:`<div class="form-actions"><button type="button" id="team-invite-back" class="secondary-button">Zurück</button><button type="submit" class="primary-button">Einladung erstellen</button></div>`});
+    const form=document.querySelector('#team-invitation-form');
+    wirePerson(form);
+    document.querySelector('#team-invite-back').onclick=dialogNavigation.back;
+    form.onsubmit=action(async e=>{
+      e.preventDefault();
+      const fields=new FormData(form),personId=fields.get('personId')||null;
+      const result=await request('/api/invitations',{personId,name:fields.get('name'),email:fields.get('email'),role:fields.get('role'),permissions:readRights(form,personId)});
+      if(!form.isConnected)return;
+      created=true;
+      modal('Einladung erstellt',`<p>${escape(result.message)}</p><p class="modal-note">Der Link ist sieben Tage gültig und kann einmal verwendet werden.</p><div class="team-invite-link"><input id="new-invitation-link" readonly value="${escape(result.url)}"><button id="copy-invitation" class="secondary-button">Kopieren</button></div><button id="invitation-done" class="primary-button">Zum Team</button>`);document.querySelector('#copy-invitation').onclick=action(async()=>{await navigator.clipboard.writeText(result.url);toast('Einladungslink kopiert.');});document.querySelector('#invitation-done').onclick=dialogNavigation.back;});
   }
   function memberForm(member){
-    modal(member.name+' · Konto und Rechte',`<form id="team-member-form"><p>${escape(member.email)}</p><div class="team-form-grid"><label><span class="field-label">Mitarbeitendenprofil</span><select name="personId">${personOptions(member.personId)}</select></label><label><span class="field-label">Rolle</span><select name="role"><option value="member" ${member.role==='member'?'selected':''}>Mitarbeitend</option><option value="admin" ${member.role==='admin'?'selected':''}>Admin</option></select></label></div><label class="team-choice"><input name="active" type="checkbox" ${member.active?'checked':''}> Konto aktiv</label>${rightsFields(member.permissions,member.personId)}<p class="modal-note">Admins verwalten das gesamte Team. Die einzelnen Freigaben gelten für die Rolle „Mitarbeitend“. Deaktivieren beendet alle Sitzungen und erhält historische Planungsdaten.</p><div class="team-member-footer"><div class="team-account-actions">${member.userId!==state.member.userId?`<button type="button" id="member-delete" class="team-account-button team-account-button-danger">${icon('trash')}<span>Konto löschen</span></button>`:''}<button type="button" id="member-sessions" class="team-account-button" aria-label="Alle Sitzungen dieses Kontos beenden" data-tooltip="Alle Sitzungen dieses Kontos beenden">${icon('lock')}<span>Alle Sitzungen beenden</span></button></div><div class="form-actions"><button type="button" id="member-back" class="secondary-button">Zurück</button><button type="submit" class="primary-button">Speichern</button></div></div></form>`);
-    const form=document.querySelector('#team-member-form');wirePerson(form);document.querySelector('#member-back').onclick=()=>openTeam();
+    modal(member.name+' · Konto und Rechte',`<p class="team-member-email">${escape(member.email)}</p><div class="team-form-grid"><label><span class="field-label">Mitarbeitendenprofil</span><select name="personId">${personOptions(member.personId)}</select></label><label><span class="field-label">Rolle</span><select name="role"><option value="member" ${member.role==='member'?'selected':''}>Mitarbeitend</option><option value="admin" ${member.role==='admin'?'selected':''}>Admin</option></select></label></div><label class="team-choice"><input name="active" type="checkbox" ${member.active?'checked':''}> Konto aktiv</label>${rightsFields(member.permissions,member.personId)}<p class="modal-note">Admins verwalten das gesamte Team. Die einzelnen Freigaben gelten für die Rolle „Mitarbeitend“. Deaktivieren beendet alle Sitzungen und erhält historische Planungsdaten.</p><div class="team-account-actions">${member.userId!==state.member.userId?`<button type="button" id="member-delete" class="team-account-button team-account-button-danger">${icon('trash')}<span>Konto löschen</span></button>`:''}<button type="button" id="member-sessions" class="team-account-button" aria-label="Alle Sitzungen dieses Kontos beenden" data-tooltip="Alle Sitzungen dieses Kontos beenden">${icon('lock')}<span>Alle Sitzungen beenden</span></button></div>`,{
+      nested:true,formId:'team-member-form',footer:`<div class="form-actions"><button type="button" id="member-back" class="secondary-button">Zurück</button><button type="submit" class="primary-button">Speichern</button></div>`});
+    const form=document.querySelector('#team-member-form');wirePerson(form);document.querySelector('#member-back').onclick=dialogNavigation.back;
     form.onsubmit=action(async e=>{e.preventDefault();const personId=form.elements.personId.value||null;await request('/api/team/'+member.userId,{personId,role:form.elements.role.value,active:form.elements.active.checked,permissions:readRights(form,personId)},'PATCH');apply(await request('/api/bootstrap'));await openTeam();});
     document.querySelector('#member-delete')?.addEventListener('click',()=>{
-      modal('Konto löschen',`<p><strong>${escape(member.name)}</strong> (${escape(member.email)}) endgültig löschen?</p><p class="modal-note">Der Zugang einschließlich Passwort, Zwei-Faktor-Anmeldung und aller Sitzungen wird gelöscht. Einladungen dieses Kontos werden ungültig. Mitarbeitendenprofil und Planung bleiben erhalten.</p><p class="modal-note">Diese Aktion kann nicht rückgängig gemacht werden.</p><div class="form-actions"><button type="button" id="cancel-member-delete" class="secondary-button">Abbrechen</button><button type="button" id="confirm-member-delete" class="team-account-button team-account-button-danger">${icon('trash')}<span>Konto endgültig löschen</span></button></div>`,{wide:false});
-      document.querySelector('#cancel-member-delete').onclick=()=>memberForm(member);
+      modal('Konto löschen',`<p><strong>${escape(member.name)}</strong> (${escape(member.email)}) endgültig löschen?</p><p class="modal-note">Der Zugang einschließlich Passwort, Zwei-Faktor-Anmeldung und aller Sitzungen wird gelöscht. Einladungen dieses Kontos werden ungültig. Mitarbeitendenprofil und Planung bleiben erhalten.</p><p class="modal-note">Diese Aktion kann nicht rückgängig gemacht werden.</p><div class="form-actions"><button type="button" id="cancel-member-delete" class="secondary-button">Abbrechen</button><button type="button" id="confirm-member-delete" class="team-account-button team-account-button-danger">${icon('trash')}<span>Konto endgültig löschen</span></button></div>`,{wide:false,nested:true});
+      document.querySelector('#cancel-member-delete').onclick=dialogNavigation.back;
       document.querySelector('#confirm-member-delete').onclick=action(async()=>{await request('/api/team/'+member.userId,{},'DELETE');apply(await request('/api/bootstrap'));await openTeam();toast('Konto gelöscht.');});
     });
     document.querySelector('#member-sessions').onclick=action(async()=>{await request('/api/team/'+member.userId+'/revoke-sessions',{});toast('Sitzungen beendet.');});
   }
-  async function openOutbox(){const messages=await request('/api/local-mail');modal('Lokaler Postausgang',`<p class="team-notice">Für diesen lokalen Test werden E-Mails hier angezeigt. Auf dem Server richtest du SMTP für Einladungen und Passwortlinks ein.</p>${messages.length?messages.map(m=>`<article class="team-mail"><strong>${escape(m.subject)}</strong><p class="modal-note">An ${escape(m.recipient)} · ${new Date(m.createdAt).toLocaleString('de-DE')}</p><pre>${escape(m.text)}</pre></article>`).join(''):'<p>Noch keine Nachrichten.</p>'}`);}
+  async function openOutbox(nested=false){const parent=document.querySelector('#team-outbox'),messages=await request('/api/local-mail');if(nested&&!parent?.isConnected)return;modal('Lokaler Postausgang',`<p class="team-notice">Für diesen lokalen Test werden E-Mails hier angezeigt. Auf dem Server richtest du SMTP für Einladungen und Passwortlinks ein.</p>${messages.length?messages.map(m=>`<article class="team-mail"><strong>${escape(m.subject)}</strong><p class="modal-note">An ${escape(m.recipient)} · ${new Date(m.createdAt).toLocaleString('de-DE')}</p><pre>${escape(m.text)}</pre></article>`).join(''):'<p>Noch keine Nachrichten.</p>'}`,{nested:nested===true});}
   const auditLabels={'plan.change':'Plan geändert','plan.undo':'Planänderung rückgängig gemacht','plan.redo':'Planänderung wiederhergestellt','workspace.setup':'Team eingerichtet','invitation.create':'Person eingeladen','invitation.revoke':'Einladung widerrufen','invitation.accept':'Einladung angenommen','member.update':'Konto oder Rechte geändert','member.delete':'Konto gelöscht','person.delete':'Mitarbeitendenprofil gelöscht','sessions.revoke':'Sitzungen beendet','shift.lock':'Schichtsperre geändert','assignment.lock':'Verbindliche Aufgabe geändert','week.update':'Wochenfreigabe geändert'};
   const auditDay=new Intl.DateTimeFormat('de-DE',{dateStyle:'long',timeZone:'Europe/Berlin'});
   const auditTime=new Intl.DateTimeFormat('de-DE',{timeStyle:'medium',timeZone:'Europe/Berlin'});
@@ -284,10 +306,94 @@
     dialog.querySelectorAll('[data-undo-audit]').forEach(button=>button.onclick=()=>undo(button.dataset.undoAudit));
   }
   function account(){
-    modal('Mein Konto',`<p><strong>${escape(state.member.name)}</strong><br>${escape(state.member.email)}</p><h3>Passwort ändern</h3><form id="team-password-form"><label><span class="field-label">Aktuelles Passwort</span><input name="currentPassword" type="password" required autocomplete="current-password"></label><label><span class="field-label">Neues Passwort</span><input name="newPassword" type="password" required minlength="12" maxlength="128" autocomplete="new-password"></label><label><span class="field-label">Passwort wiederholen</span><input name="repeat" type="password" required minlength="12" autocomplete="new-password"></label><button type="submit" class="primary-button">Passwort speichern</button></form><h3>Zwei-Faktor-Anmeldung</h3><p class="modal-note">${state.member.twoFactorEnabled?'Aktiv. Bei der Anmeldung wird zusätzlich ein Code benötigt.':'Sichere dein Konto zusätzlich mit einer Authenticator-App.'}</p><form id="team-twofactor-form"><label><span class="field-label">Aktuelles Passwort</span><input name="password" type="password" required autocomplete="current-password"></label><button type="submit" class="secondary-button">${state.member.twoFactorEnabled?'Zwei-Faktor-Anmeldung deaktivieren':'Zwei-Faktor-Anmeldung einrichten'}</button></form><div class="form-actions"><button id="team-revoke-own" class="secondary-button">Andere Sitzungen beenden</button><button id="team-logout" class="secondary-button">Abmelden</button></div>`,{wide:false});
-    const passwordForm=document.querySelector('#team-password-form');passwordForm.onsubmit=action(async e=>{e.preventDefault();const body=Object.fromEntries(new FormData(passwordForm));if(body.newPassword!==body.repeat)throw new Error('Die Passwörter stimmen nicht überein.');delete body.repeat;await request('/api/auth/change-password',{...body,revokeOtherSessions:true});toast('Passwort gespeichert.');passwordForm.reset();});
-    document.querySelector('#team-twofactor-form').onsubmit=action(async e=>{e.preventDefault();const body=Object.fromEntries(new FormData(e.currentTarget));if(state.member.twoFactorEnabled){await request('/api/auth/two-factor/disable',body);apply(await request('/api/bootstrap'));toast('Zwei-Faktor-Anmeldung deaktiviert.');}else{const result=await request('/api/auth/two-factor/enable',body);const secret=new URL(result.totpURI).searchParams.get('secret');modal('Authenticator verbinden',`<p>Füge in deiner Authenticator-App ein Konto mit diesem Schlüssel hinzu. Typ: zeitbasiert (TOTP).</p><div class="team-secret">${escape(secret)}</div><h3>Wiederherstellungscodes</h3><p class="modal-note">Bewahre diese Codes sicher auf. Jeder kann einmal verwendet werden, wenn deine App nicht verfügbar ist.</p><div class="team-backup-codes">${result.backupCodes.map(code=>`<span>${escape(code)}</span>`).join('')}</div><button id="download-backup-codes" class="secondary-button">Codes speichern</button><form id="verify-twofactor-form"><label><span class="field-label">Code aus der App</span><input name="code" inputmode="numeric" autocomplete="one-time-code" required pattern="[0-9]{6}"></label><button type="submit" class="primary-button">Aktivierung bestätigen</button></form>`,{wide:false});document.querySelector('#download-backup-codes').onclick=()=>download(result.backupCodes.join('\n'),'text/plain','Flow-Wiederherstellungscodes.txt');const form=document.querySelector('#verify-twofactor-form');form.onsubmit=action(async event=>{event.preventDefault();await request('/api/auth/two-factor/verify-totp',{code:form.elements.code.value,trustDevice:false});apply(await request('/api/bootstrap'));toast('Zwei-Faktor-Anmeldung aktiviert.');});}});
-    document.querySelector('#team-revoke-own').onclick=action(async()=>{await request('/api/auth/revoke-other-sessions',{});toast('Andere Sitzungen beendet.');});document.querySelector('#team-logout').onclick=action(async()=>{await request('/api/auth/sign-out',{});location.assign('/');});
+    const {name,email,twoFactorEnabled}=state.member;
+    const initials=name.trim().split(/\s+/).slice(0,2).map(part=>part[0]).join('').toUpperCase();
+    modal('Mein Konto',`
+      <div class="account-profile">
+        <span aria-hidden="true">${escape(initials)}</span>
+        <div><strong>${escape(name)}</strong><small>${escape(email)}</small></div>
+      </div>
+      <div class="account-options">
+        <button id="account-password">${icon('key')}<span>Passwort ändern</span>${icon('chevron-right')}</button>
+        <button id="account-twofactor">${icon('lock')}<span>Zwei-Faktor-Anmeldung</span>
+          <small class="account-status" data-enabled="${!!twoFactorEnabled}">${twoFactorEnabled?'Aktiv':'Aus'}</small>${icon('chevron-right')}
+        </button>
+        <button id="team-revoke-own">${icon('user')}<span>Andere Sitzungen beenden</span>${icon('chevron-right')}</button>
+      </div>
+      <button id="team-logout" class="team-account-button">Abmelden</button>`,{wide:false});
+    document.querySelector('#account-password').onclick=passwordSettings;
+    document.querySelector('#account-twofactor').onclick=twoFactorSettings;
+    document.querySelector('#team-revoke-own').onclick=()=>{
+      modal('Andere Sitzungen beenden',`
+        <p>Du bleibst hier angemeldet. In allen anderen Browsern und auf anderen Geräten musst du dich erneut anmelden.</p>
+        <div class="form-actions"><button id="account-back" class="secondary-button">Abbrechen</button>
+        <button id="confirm-revoke-own" class="primary-button">Sitzungen beenden</button></div>`,{wide:false,nested:true});
+      document.querySelector('#account-back').onclick=dialogNavigation.back;
+      document.querySelector('#confirm-revoke-own').onclick=action(async event=>{
+        const button=event.currentTarget;
+        await request('/api/auth/revoke-other-sessions',{});
+        if(button.isConnected)dialogNavigation.back();
+        toast('Andere Sitzungen beendet.');
+      });
+    };
+    document.querySelector('#team-logout').onclick=action(async()=>{await request('/api/auth/sign-out',{});location.assign('/');});
+  }
+  function accountForm(title,id,fields,submit){
+    modal(title,`<form id="${id}">
+      ${fields}
+      <div class="form-actions">
+        <button type="button" class="secondary-button" id="account-back">Zurück</button>
+        <button type="submit" class="primary-button">${submit}</button>
+      </div>
+    </form>`,{wide:false,nested:true});
+    document.querySelector('#account-back').onclick=dialogNavigation.back;
+    return document.getElementById(id);
+  }
+  function passwordSettings(){
+    const form=accountForm('Passwort ändern','team-password-form',`
+      <label><span class="field-label">Aktuelles Passwort</span><input name="currentPassword" type="password" required autocomplete="current-password"></label>
+      <label><span class="field-label">Neues Passwort (mindestens 12 Zeichen)</span><input name="newPassword" type="password" required minlength="12" maxlength="128" autocomplete="new-password"></label>
+      <label><span class="field-label">Passwort wiederholen</span><input name="repeat" type="password" required minlength="12" maxlength="128" autocomplete="new-password"></label>
+      <p class="modal-note">Beim Speichern werden alle anderen Sitzungen beendet.</p>`,'Passwort speichern');
+    form.onsubmit=action(async e=>{
+      e.preventDefault();
+      const {currentPassword,newPassword,repeat}=Object.fromEntries(new FormData(form));
+      if(newPassword!==repeat)throw new Error('Die Passwörter stimmen nicht überein.');
+      await request('/api/auth/change-password',{currentPassword,newPassword,revokeOtherSessions:true});
+      if(form.isConnected)dialogNavigation.back();
+      toast('Passwort gespeichert.');
+    });
+  }
+  function twoFactorSettings(){
+    const active=state.member.twoFactorEnabled;
+    const form=accountForm('Zwei-Faktor-Anmeldung','team-twofactor-form',`
+      <p>${active?'Nach dem Deaktivieren reicht dein Passwort für die Anmeldung.':'Mit einer Authenticator-App erzeugst du für jede Anmeldung einen zusätzlichen Code. Bestätige zuerst dein Passwort.'}</p>
+      <label><span class="field-label">Aktuelles Passwort</span><input name="password" type="password" required autocomplete="current-password"></label>`,active?'Deaktivieren':'Einrichten');
+    form.onsubmit=action(async e=>{
+      e.preventDefault();
+      const body=Object.fromEntries(new FormData(form));
+      if(active){
+        await request('/api/auth/two-factor/disable',body);
+        apply(await request('/api/bootstrap'));
+        toast('Zwei-Faktor-Anmeldung deaktiviert.');
+        return;
+      }
+      const result=await request('/api/auth/two-factor/enable',body);
+      if(!form.isConnected)return;
+      showAuthenticator(result);
+    });
+  }
+  function showAuthenticator(result){
+    const secret=new URL(result.totpURI).searchParams.get('secret');
+    modal('Authenticator verbinden',`<p>Füge in deiner Authenticator-App ein Konto mit diesem Schlüssel hinzu. Typ: zeitbasiert (TOTP).</p><div class="team-secret">${escape(secret)}</div><h3>Wiederherstellungscodes</h3><p class="modal-note">Bewahre diese Codes sicher auf. Jeder kann einmal verwendet werden, wenn deine App nicht verfügbar ist.</p><div class="team-backup-codes">${result.backupCodes.map(code=>`<span>${escape(code)}</span>`).join('')}</div><button id="download-backup-codes" class="secondary-button">Codes speichern</button><form id="verify-twofactor-form"><label><span class="field-label">Code aus der App</span><input name="code" inputmode="numeric" autocomplete="one-time-code" required pattern="[0-9]{6}"></label><button type="submit" class="primary-button">Aktivierung bestätigen</button></form>`,{wide:false});
+    document.querySelector('#download-backup-codes').onclick=()=>download(result.backupCodes.join('\n'),'text/plain','Flow-Wiederherstellungscodes.txt');
+    const form=document.querySelector('#verify-twofactor-form');
+    form.onsubmit=action(async event=>{
+      event.preventDefault();
+      await request('/api/auth/two-factor/verify-totp',{code:form.elements.code.value,trustDevice:false});
+      apply(await request('/api/bootstrap'));
+      toast('Zwei-Faktor-Anmeldung aktiviert.');
+    });
   }
   team.importPlan=async transfer=>{
     if(!admin())throw new Error('Den Teamplan kann nur ein Admin importieren.');
@@ -319,6 +425,10 @@
     }catch(error){if(error.status===401){location.assign('/');return;}offline=true;document.body.classList.add('team-offline');banner(error.message+' Du kannst nach Wiederherstellung der Verbindung aktualisieren.');status();}finally{pollBusy=false;}
   }
   team.init=()=>{
+    const dialog=document.querySelector('#modal');
+    dialog.addEventListener('close',()=>{
+      if(!dialog.open&&dialog.classList.contains('team-dialog'))document.querySelector('#modal-content').replaceChildren();
+    });
     document.querySelector('#people-filter-button').insertAdjacentHTML('beforebegin',`<button type="button" id="team-undo" class="icon-button" aria-label="Rückgängig" data-tooltip="Rückgängig (Strg+Z)" disabled>${icon('undo')}</button><button type="button" id="team-redo" class="icon-button" aria-label="Wiederherstellen" data-tooltip="Wiederherstellen (Strg+Umschalt+Z / Strg+Y)" disabled>${icon('redo')}</button>`);
     document.querySelector('#team-undo').onclick=()=>historyAction();
     document.querySelector('#team-redo').onclick=()=>historyAction(true);
@@ -345,11 +455,10 @@
     document.querySelector('#team-publish').onclick=document.querySelector('#team-week-state').onclick=togglePublication;
     document.querySelector('#team-week-lock').onclick=document.querySelector('#team-week-lock-toggle').onclick=toggleWeekLock;
     document.querySelector('#team-plan-reload').onclick=()=>poll(true);
-    document.querySelector('#team-history').onclick=userAction(openAudit);document.querySelector('#team-management').onclick=userAction(openTeam);document.querySelector('#team-account').onclick=()=>{closeUserMenu();account();};document.querySelector('#team-outbox-menu').onclick=userAction(openOutbox);document.querySelector('#team-signout').onclick=userAction(async()=>{await request('/api/auth/sign-out',{});location.assign('/');});document.querySelector('#team-reload').onclick=()=>poll(true);
-    const originalModal=openModal;openModal=function(...args){document.querySelector('#modal').classList.remove('team-modal','team-audit-modal');originalModal(...args);};
+    document.querySelector('#team-history').onclick=userAction(openAudit);document.querySelector('#team-management').onclick=userAction(openTeam);document.querySelector('#team-account').onclick=()=>{closeUserMenu();account();};document.querySelector('#team-outbox-menu').onclick=userAction(()=>openOutbox());document.querySelector('#team-signout').onclick=userAction(async()=>{await request('/api/auth/sign-out',{});location.assign('/');});document.querySelector('#team-reload').onclick=()=>poll(true);
     const originalTimeline=renderTimeline;renderTimeline=function(){originalTimeline();decorate();};
     const originalProjects=renderProjects;renderProjects=function(){originalProjects();decorate();};
-    const originalSettings=openSettings;openSettings=function(...args){originalSettings(...args);document.querySelector('#modal').classList.remove('team-modal','team-audit-modal');document.querySelector('[data-settings-tab=updates]').hidden=true;if(!admin()){document.querySelectorAll('[data-settings-tab=breaks],[data-settings-tab=people],[data-settings-tab=presets]').forEach(el=>el.hidden=true);document.querySelectorAll('#settings-panel-breaks input,#settings-panel-breaks button,#settings-panel-people button,#settings-panel-presets button').forEach(el=>el.disabled=true);}};
+    const originalSettings=openSettings;openSettings=function(...args){originalSettings(...args);document.querySelector('[data-settings-tab=updates]').hidden=true;if(!admin()){document.querySelectorAll('[data-settings-tab=breaks],[data-settings-tab=people],[data-settings-tab=presets]').forEach(el=>el.hidden=true);document.querySelectorAll('#settings-panel-breaks input,#settings-panel-breaks button,#settings-panel-people button,#settings-panel-presets button').forEach(el=>el.disabled=true);}};
     const originalOpenProject=editProject;editProject=function(...args){if(!admin()){toast('Projekte kann nur ein Admin bearbeiten.');return;}originalOpenProject(...args);};
     const originalPhase=editProjectPhase;editProjectPhase=function(...args){if(!admin()){toast('Projektphasen kann nur ein Admin bearbeiten.');return;}originalPhase(...args);};
     const originalFocus=openProjectFocus;openProjectFocus=function(...args){if(!admin()){toast('Projektphasen kann nur ein Admin bearbeiten.');return;}originalFocus(...args);};

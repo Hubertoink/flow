@@ -2,6 +2,12 @@
 
 Die Teamversion stellt die vorhandene Planungsoberfläche über einen Node.js-Server bereit. PostgreSQL speichert Planungsdaten, Konten, Berechtigungen und Änderungshistorie zentral. Better Auth übernimmt Passwortprüfung, Sitzungen, Passwortzurücksetzen und Zwei-Faktor-Anmeldung. Eine Installation gehört zu einer Einrichtung.
 
+## Personen einladen und weitere Teams einrichten
+
+Als Admin öffnest du im Teamfenster oder im Browser das **Benutzersymbol → Team & Zugänge → Person einladen**. Für eine planbare Person kannst du zuerst unter **Einstellungen → Mitarbeitende** ein Profil anlegen und bei der Einladung auswählen. Prüfe Name, E-Mail, Rolle und Freigaben und klicke auf **Einladung erstellen**. Flow! zeigt an, ob es eine E-Mail verschickt. Du kannst den Link auch kopieren und persönlich weitergeben. Er gilt sieben Tage und lässt sich einmal verwenden. Eine offene Einladung kannst du unter **Team & Zugänge** widerrufen.
+
+Ein **unabhängiges Team** benötigt eine eigene Installation. Lege dafür bei Mittwald einen separaten Stack mit eigener Datenbank, eigenen Volumes für Daten und Sicherungen, eigenen Geheimnissen und eigener HTTPS-Adresse an. Setze `FLOW_URL` auf diese Adresse. Beim ersten Aufruf im Browser richtet die verantwortliche Person mit dem neuen `FLOW_SETUP_TOKEN` das Team und das erste Admin-Konto ein. Die bestehende Einrichtung bleibt unverändert. Danach lässt sich die neue Adresse in der Desktop-App unter **Online im Team** eintragen und speichern.
+
 ## Lokal starten
 
 Voraussetzungen: Node.js 22 oder neuer, npm, laufendes Docker Desktop mit Linux-Containern. Der lokale Modus startet eine eigene PostgreSQL-Datenbank; bestehende lokale Electron- oder Browserpläne werden nicht automatisch übertragen.
@@ -69,7 +75,9 @@ Gemeinsame Tagesaufgaben besitzen eigene IDs. Ihre globale Bearbeitung wird sepa
 
 ## Datenübernahme und Exporte
 
-Die Desktop-App und der bisherige lokale Browsermodus bleiben eigenständige lokale Anwendungen. Exportiere einen bisherigen Plan als JSON und importiere ihn als Admin in die Teamversion. Konten, Rechte und Wochenfreigaben werden durch einen Planimport nicht ersetzt. Bereits vorhandene Sperren derselben Schicht- und Aufgaben-IDs bleiben erhalten. Ein Import muss sämtliche Rechte, Sperren und Verknüpfungen erfüllen; ein abgewiesener Import verändert keine Planungsdaten.
+Das lokale Desktop-Fenster und der lokale Browsermodus speichern ihre Pläne separat. Das Gruppensymbol neben **Heute** führt zur Startauswahl. Wähle dort **Online im Team** und melde dich im Teamfenster an. Die lokale Planung bleibt unverändert.
+
+Für eine Übernahme exportierst du den lokalen Plan als JSON und importierst ihn als Admin in die Teamversion. **Der Import ersetzt die Planung der gesamten Einrichtung.** Konten, Rechte und Wochenfreigaben bleiben erhalten. Bereits vorhandene Sperren derselben Schicht- und Aufgaben-IDs bleiben erhalten. Ein Import muss sämtliche Rechte, Sperren und Verknüpfungen erfüllen. Ein abgewiesener Import verändert keine Planungsdaten.
 
 Wenn ein importierter Plan das mit dem Admin-Konto verknüpfte Profil entfernen würde, löse zuerst die Profilverknüpfung im Konto. Nach dem Import kannst du das passende Profil wieder verbinden. Sichere den bisherigen Teamplan vor einem vollständigen Ersatz über den JSON-Export oder eine Datenbanksicherung.
 

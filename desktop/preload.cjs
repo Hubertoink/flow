@@ -1,5 +1,6 @@
 const {contextBridge,ipcRenderer}=require('electron');
 contextBridge.exposeInMainWorld('flowDesktop',{
+  openTeam:address=>ipcRenderer.invoke('flow-open-team',address),
   updateInfo:()=>ipcRenderer.invoke('flow-update','info'),
   checkForUpdates:()=>ipcRenderer.invoke('flow-update','check'),
   downloadUpdate:()=>ipcRenderer.invoke('flow-update','download'),
