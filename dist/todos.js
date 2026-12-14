@@ -764,6 +764,31 @@
     form.scrollIntoView({ block: 'nearest' });
   }
 
+  function drawTodoMiniature(cell, blocks) {
+    const miniatures = cell.querySelector('.day-miniatures');
+    miniatures.querySelector('.td-mini')?.remove();
+    if (!blocks.length) return;
+
+    // Count each to-do once, even when it has several time slots on this day.
+    const open = new Set(blocks.filter(({ t }) => !t.done).map(({ t }) => t.id)).size;
+    const label = open ? (open === 1 ? '1 offenes To-do' : open + ' offene To-dos') : 'Alle To-dos erledigt';
+    const lines = blocks.slice(0, 5).map(({ t, b }) => (t.done ? '✓ ' : '') + t.name + (b.start == null ? '' : '  ' + range(b)));
+    if (blocks.length > lines.length) lines.push('Weitere Einträge anzeigen …');
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = open ? 'td-mini' : 'td-mini finished';
+    button.innerHTML = open ? listIcon + (open > 99 ? '99+' : open) : tick;
+    button.dataset.tooltip = [label, ...lines].join(' · ');
+    button.setAttribute('aria-label', short(cell.dataset.date) + ', ' + label + ', Tag öffnen');
+    button.onclick = (event) => {
+      event.stopPropagation();
+      const head = cell.closest('.day-column').querySelector('.day-head');
+      head.click();
+      head.focus({ preventScroll: true });
+    };
+    miniatures.append(button);
+  }
+
   window.drawTodoBoard = function () {
     const top =
       Math.max(
@@ -779,6 +804,7 @@
         .filter(mine)
         .flatMap((t) => t.blocks.filter((b) => b.date === cell.dataset.date).map((b) => ({ t, b })))
         .sort((a, b) => (a.b.start ?? -1) - (b.b.start ?? -1));
+      drawTodoMiniature(cell, blocks);
       if (!blocks.length) return;
       cell.insertAdjacentHTML(
         'beforeend',

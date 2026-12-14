@@ -395,6 +395,37 @@
 .folded .td-lane {
   display: none;
 }
+.td-mini {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  align-self: center;
+  gap: 3px;
+  max-width: 100%;
+  min-width: min(100%, 38px);
+  height: 24px;
+  padding: 0 2px;
+  font-size: 11px;
+  font-weight: 600;
+  border-radius: 8px;
+  color: var(--accent);
+  border: 1px solid color-mix(in srgb, currentColor 32%, transparent);
+  background: color-mix(in srgb, currentColor 12%, transparent);
+}
+.td-mini svg {
+  width: 14px;
+  height: 14px;
+  min-width: 0;
+  stroke-width: 2;
+}
+.td-mini.finished {
+  color: var(--muted);
+}
+.td-mini:hover,
+.td-mini:focus-visible {
+  border-color: currentColor;
+  background: color-mix(in srgb, currentColor 23%, transparent);
+}
 .td-lane-title {
   gap: 6px;
   color: var(--muted);
