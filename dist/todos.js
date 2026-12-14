@@ -52,10 +52,13 @@
       'Meine</button><button type="button" data-tab="team">' +
       icon('users') +
       'Team</button></div><div id="td-person" hidden></div><form id="td-quick"><div class="td-input"><input aria-label="Neues To-do" id="td-title" placeholder="To-do hinzufügen …" maxlength="100" required autocomplete="off">' +
-      openBtn('td-deadline', 'Frist hinzufügen', cal) +
-      '<button id="td-add" aria-label="Hinzufügen">' +
+      '<div id="td-date">' +
+      openBtn('td-deadline', 'Frist hinzufügen', cal + '<span></span>') +
+      '<input type="date" id="td-due" aria-label="Fällig bis" tabindex="-1" max="9999-12-31">' +
+      openBtn('td-none', 'Frist entfernen', icon('close')) +
+      '</div><button id="td-add" aria-label="Hinzufügen">' +
       icon('plus') +
-      '</button></div><div id="td-date" hidden><label>Fällig bis <input type="date" id="td-due"></label><button type="button" id="td-none">Ohne Frist</button></div></form><div id="td-list"></div><div id="td-help">' +
+      '</button></div></form><div id="td-list"></div><div id="td-help">' +
       icon('grip') +
       ' Zum Einplanen auf einen Tag ziehen</div></div><div id="td-detail" hidden></div></section></div>'
   );
@@ -64,6 +67,8 @@
     detail = $('#td-detail'),
     trigger = $('#td-trigger'),
     title = $('#td-title'),
+    due = $('#td-due'),
+    deadline = $('#td-deadline'),
     list = $('#td-list');
   let active = null,
     carried = null,
@@ -193,14 +198,12 @@
   });
   document.addEventListener('visibilitychange', reload);
   function remember() {
-    drafts.set(scope, { title: title.value, due: $('#td-due').value, details: !$('#td-date').hidden });
+    drafts.set(scope, { title: title.value, due: due.value });
   }
   function restore() {
     const draft = drafts.get(scope);
     title.value = draft?.title || '';
-    $('#td-due').value = draft?.due || '';
-    $('#td-date').hidden = !draft?.details;
-    $('#td-deadline').classList.toggle('chosen', !!draft?.due);
+    setDue(draft?.due || '');
   }
   function changeScope(next, whoFilter = '') {
     if (busy) return;
@@ -300,8 +303,7 @@
       ? '<button>' + badge(filter) + ' · Alle anzeigen ' + icon('close') + '</button>'
       : '';
     $('#td-quick').hidden = !!filter;
-    title.placeholder = team ? 'To-do fürs Team hinzufügen …' : 'Privates To-do hinzufügen …';
-    title.setAttribute('aria-label', title.placeholder);
+    updateTitleHint();
     const me = self();
     $('#td-help').innerHTML =
       team && filter
@@ -517,20 +519,46 @@
     },
     true
   );
-  $('#td-deadline').onclick = () => {
-    const d = $('#td-date');
-    d.hidden = !d.hidden;
-    if (!d.hidden) $('#td-due').focus();
-    else $('#td-none').click();
+  function updateTitleHint() {
+    const text = scope === 'team' ? 'To-do fürs Team' : 'Privates To-do';
+    title.placeholder = text + (title.clientWidth < 205 ? ' …' : ' hinzufügen …');
+    title.setAttribute('aria-label', text + ' hinzufügen');
+  }
+  function setDue(value) {
+    due.value = value;
+    const [year, month, day] = due.value.split('-');
+    const label = due.value ? `Frist ändern · ${day}.${month}.${year}` : 'Frist hinzufügen';
+    deadline.title = label;
+    deadline.setAttribute('aria-label', label);
+    deadline.querySelector('span').textContent = due.value
+      ? `${day}.${month}.${year === todayKey().slice(0, 4) ? '' : year.slice(-2)}`
+      : '';
+    $('#td-none').hidden = !due.value;
+    $('#td-date').classList.toggle('chosen', !!due.value);
+  }
+  new ResizeObserver(updateTitleHint).observe(title);
+  setDue('');
+  deadline.onclick = () => {
+    try {
+      due.showPicker();
+    } catch {
+      // Older browsers can still edit the date in the same row.
+      deadline.hidden = true;
+      due.tabIndex = 0;
+      due.focus();
+      due.click();
+    }
+  };
+  due.onblur = () => {
+    deadline.hidden = false;
+    due.tabIndex = -1;
+  };
+  due.onchange = () => {
+    setDue(due.value);
+    if (!deadline.hidden) title.focus();
   };
   $('#td-none').onclick = () => {
-    $('#td-due').value = '';
-    $('#td-date').hidden = true;
-    $('#td-deadline').classList.remove('chosen');
-    title.focus();
-  };
-  $('#td-due').onchange = () => {
-    $('#td-deadline').classList.toggle('chosen', !!$('#td-due').value);
+    setDue('');
     title.focus();
   };
   $('#td-quick').onsubmit = async (e) => {
@@ -538,9 +566,10 @@
     const name = title.value.trim();
     if (!name) return title.focus();
     lastClaim = '';
-    if (!(await save('create', null, { name, due: $('#td-due').value, shared: scope === 'team' }))) return;
+    if (!(await save('create', null, { name, due: due.value, shared: scope === 'team' }))) return;
     title.value = '';
-    $('#td-none').click();
+    setDue('');
+    title.focus();
     redraw();
     list.scrollTop = 0;
   };

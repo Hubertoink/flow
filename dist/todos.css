@@ -18,7 +18,6 @@
 .td-name small,
 .td-due,
 #td-date,
-#td-date label,
 #td-history,
 #td-help,
 .td-pin,
@@ -129,6 +128,7 @@
 }
 #td-title {
   flex: 1;
+  min-width: 0;
   background: none;
   border: 0;
   box-shadow: none;
@@ -146,20 +146,51 @@
   font-weight: 650;
 }
 #td-date {
-  margin-top: 8px;
-  justify-content: space-between;
-  font-size: 12px;
-  gap: 6px;
+  position: relative;
+  flex: none;
+  border-radius: 7px;
 }
-#td-date label {
-  gap: 7px;
+#td-date.chosen {
+  background: color-mix(in srgb, var(--tint) 12%, transparent);
+  color: var(--tint);
 }
-#td-date input {
+#td-date.chosen .td-icon {
+  color: inherit;
+}
+#td-date.chosen #td-deadline {
   width: auto;
-  padding: 6px;
+  padding: 0 2px 0 7px;
+  gap: 4px;
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }
-#td-none,
-.chosen,
+#td-date.chosen svg {
+  width: 14px;
+  height: 14px;
+}
+#td-none {
+  width: 24px;
+}
+#td-due {
+  width: 112px;
+  height: 28px;
+  font-size: 11px;
+  padding: 2px 4px;
+}
+/* Keep the native picker anchored at the calendar button. */
+#td-deadline:not([hidden]) + #td-due {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  opacity: 0;
+  pointer-events: none;
+}
+@media (max-width: 365px) {
+  #td-date.chosen #td-deadline svg {
+    display: none;
+  }
+}
 .td-link {
   color: var(--accent);
 }
@@ -836,9 +867,6 @@
 #td-home,
 #td-list {
   flex: 1;
-}
-#td-panel:has(#td-date:not([hidden])) {
-  min-height: min(350px, 60dvh);
 }
 #td-home > *:not(#td-list) {
   flex-shrink: 0;
